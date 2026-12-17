@@ -1,0 +1,47 @@
+/// What a data source throws when a request fails.
+///
+/// These describe what happened on the wire. The repository turns them into
+/// the `Failure`s the rest of the app knows about.
+sealed class RemoteException implements Exception {
+  const RemoteException();
+}
+
+/// Not called TimeoutException because dart:async already has one.
+final class RequestTimeoutException extends RemoteException {
+  const RequestTimeoutException();
+}
+
+final class NoConnectionException extends RemoteException {
+  const NoConnectionException();
+}
+
+/// We cancelled the request ourselves, so this is never shown to the user.
+final class RequestCancelledException extends RemoteException {
+  const RequestCancelledException();
+}
+
+final class NotFoundException extends RemoteException {
+  const NotFoundException();
+}
+
+/// Any 4xx except 404. Retrying the same request will not help.
+final class ClientException extends RemoteException {
+  const ClientException(this.statusCode);
+
+  final int statusCode;
+}
+
+/// A 5xx. Retrying later may help.
+final class ServerException extends RemoteException {
+  const ServerException(this.statusCode);
+
+  final int statusCode;
+}
+
+/// Anything else, such as a bad certificate or a body that is not the JSON we
+/// expect (for example a Wi-Fi login page answering with HTML).
+final class UnexpectedException extends RemoteException {
+  const UnexpectedException(this.cause);
+
+  final Object? cause;
+}
