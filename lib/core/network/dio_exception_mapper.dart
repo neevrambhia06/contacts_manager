@@ -25,8 +25,23 @@ RemoteException mapDioException(DioException e) {
 RemoteException _mapStatus(DioException e) {
   return switch (e.response?.statusCode) {
     404 => const NotFoundException(),
-    final int code when code >= 400 && code < 500 => ClientException(code),
+    final int code when code >= 400 && code < 500 => ClientException(
+      code,
+      retryAfter: _parseRetryAfter(e.response?.headers['retry-after']?.first),
+    ),
     final int code when code >= 500 => ServerException(code),
     _ => UnexpectedException(e),
   };
+}
+
+/// The header is either a number of seconds or a date.
+Duration? _parseRetryAfter(String? value) {
+  if (value == null) return null;
+  final seconds = int.tryParse(value);
+  if (seconds != null) return Duration(seconds: seconds);
+  try {
+    return HttpDate.parse(value).difference(DateTime.now());
+  } on Exception {
+    return null;
+  }
 }

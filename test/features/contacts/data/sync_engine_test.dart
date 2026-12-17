@@ -12,6 +12,7 @@ import 'package:contacts_manager/features/contacts/data/sync/backoff_calculator.
 import 'package:contacts_manager/features/contacts/data/sync/sync_engine.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact_draft.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/sync_status.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -173,11 +174,12 @@ void main() {
         verify(() => remote.create(ava)).called(1);
         verifyNever(() => remote.create(eva));
         final item = (await queued(first))!;
-        expect(item.attempts, 1);
+        expect(item.networkFailures, 1);
+        expect(item.attempts, 0);
         expect(item.nextAttemptAt, clock.add(const Duration(seconds: 2)));
         expect(item.lastError, '$error');
         expect(await statusOf(first), SyncStatus.pending);
-        expect((await queued(second))!.attempts, 0);
+        expect((await queued(second))!.networkFailures, 0);
 
         // Not sent again before its time has come.
         when(() => remote.create(any())).thenAnswer((_) async => 209);
@@ -190,6 +192,84 @@ void main() {
         expect(await queued(first), isNull);
       });
     }
+
+    test(
+      'a long time without connection never marks a change failed',
+      () async {
+        when(() => remote.create(any()))
+            .thenAnswer((_) async => throw const NoConnectionException());
+        final localId = await repository.createContact(ava);
+
+        for (var i = 0; i < 20; i++) {
+          await engine.flush();
+          clock = clock.add(const Duration(minutes: 10));
+        }
+
+        expect(await statusOf(localId), SyncStatus.pending);
+        final item = (await queued(localId))!;
+        expect(item.attempts, 0);
+        expect(item.networkFailures, 20);
+        // The wait grows with the number of connection problems.
+        verify(() => backoff.delayFor(19)).called(1);
+      },
+    );
+
+    test('connection problems do not use up server attempts', () async {
+      final errors = [
+        const ServerException(500),
+        const NoConnectionException(),
+        const NoConnectionException(),
+        const ServerException(500),
+      ];
+      when(() => remote.create(any()))
+          .thenAnswer((_) async => throw errors.removeAt(0));
+      final localId = await repository.createContact(ava);
+
+      while (errors.isNotEmpty) {
+        await engine.flush();
+        clock = clock.add(const Duration(minutes: 10));
+      }
+
+      final item = (await queued(localId))!;
+      expect(item.attempts, 2);
+      expect(item.networkFailures, 0, reason: 'the server was reached again');
+    });
+
+    for (final status in [408, 429]) {
+      test('$status: retried later, like a 500', () async {
+        when(() => remote.create(ava))
+            .thenAnswer((_) async => throw ClientException(status));
+        final first = await repository.createContact(ava);
+        final second = await repository.createContact(eva);
+
+        await engine.flush();
+
+        expect((await queued(first))!.attempts, 1);
+        expect(await statusOf(first), SyncStatus.pending);
+        expect(await statusOf(second), SyncStatus.synced);
+      });
+    }
+
+    test('Retry-After is the minimum wait', () async {
+      Future<Duration> waitAfter(Duration retryAfter) async {
+        when(() => remote.create(any())).thenAnswer(
+          (_) async => throw ClientException(429, retryAfter: retryAfter),
+        );
+        final localId = await repository.createContact(ava);
+        await engine.flush();
+        return (await queued(localId))!.nextAttemptAt!.difference(clock);
+      }
+
+      expect(
+        await waitAfter(const Duration(seconds: 60)),
+        const Duration(seconds: 60),
+      );
+      // Shorter than the backoff, so the backoff is used.
+      expect(
+        await waitAfter(const Duration(seconds: 1)),
+        const Duration(seconds: 2),
+      );
+    });
 
     test('500: waits for the backoff but goes on with the next item', () async {
       when(() => remote.create(ava))
@@ -324,6 +404,24 @@ void main() {
       expect(await statusOf('remote-1'), SyncStatus.synced);
     });
 
+    test(
+      'edit while the old data is being rejected: the edit is sent',
+      () async {
+        final response = holdCreate();
+        final localId = await repository.createContact(ava);
+        final flushing = engine.flush();
+        await untilCalled(() => remote.create(ava));
+
+        await repository.updateContact(localId, eva);
+        when(() => remote.create(eva)).thenAnswer((_) async => 209);
+        response.completeError(const ClientException(400));
+        await flushing;
+
+        verify(() => remote.create(eva)).called(1);
+        expect(await statusOf(localId), SyncStatus.synced);
+      },
+    );
+
     test('create, then delete: a late success brings nothing back', () async {
       final response = holdCreate();
       final localId = await repository.createContact(ava);
@@ -415,6 +513,25 @@ void main() {
       await untilQueueIsEmpty();
     });
 
+    test('coming back online does not wait for the rest of a network '
+        'backoff', () async {
+      when(() => connectivity.isOnline).thenAnswer((_) async => false);
+      final localId = await repository.createContact(ava);
+      engine.start();
+      await engine.flush();
+      await db.syncQueueDao.updateItem(
+        (await queued(localId))!.copyWith(
+          networkFailures: 8,
+          nextAttemptAt: Value(DateTime.now().add(const Duration(minutes: 5))),
+        ),
+      );
+
+      when(() => connectivity.isOnline).thenAnswer((_) async => true);
+      onlineChanges.add(true);
+
+      await untilQueueIsEmpty();
+    });
+
     test('an item that failed is retried by the timer', () async {
       // At least a second, because the database stores whole seconds.
       when(() => backoff.delayFor(any()))
@@ -433,16 +550,13 @@ void main() {
       expect(calls, 2);
     });
 
-    test('items behind one that used up its retries are not stuck', () async {
+    test('an item that always times out does not block the others', () async {
       when(() => backoff.delayFor(any()))
           .thenReturn(const Duration(milliseconds: 50));
       when(() => remote.create(ava))
           .thenAnswer((_) async => throw const RequestTimeoutException());
       final first = await repository.createContact(ava);
       final second = await repository.createContact(eva);
-      await db.syncQueueDao.updateItem(
-        (await queued(first))!.copyWith(attempts: maxSyncAttempts - 1),
-      );
 
       engine.start();
 
@@ -450,7 +564,7 @@ void main() {
         repository.watchContact(second).map((c) => c?.syncStatus),
         emitsThrough(SyncStatus.synced),
       );
-      expect(await statusOf(first), SyncStatus.failed);
+      expect(await statusOf(first), SyncStatus.pending);
     });
   });
 }

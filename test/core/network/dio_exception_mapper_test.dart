@@ -8,7 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final request = RequestOptions();
 
-  RemoteException map(DioExceptionType type, {Object? error, int? status}) {
+  RemoteException map(
+    DioExceptionType type, {
+    Object? error,
+    int? status,
+    String? retryAfter,
+  }) {
     return mapDioException(
       DioException(
         requestOptions: request,
@@ -16,7 +21,13 @@ void main() {
         error: error,
         response: status == null
             ? null
-            : Response(requestOptions: request, statusCode: status),
+            : Response(
+                requestOptions: request,
+                statusCode: status,
+                headers: Headers.fromMap({
+                  if (retryAfter != null) 'retry-after': [retryAfter],
+                }),
+              ),
       ),
     );
   }
@@ -57,6 +68,37 @@ void main() {
       );
     });
   }
+
+  group('Retry-After', () {
+    Duration? parse(String? header) {
+      final exception = map(
+        DioExceptionType.badResponse,
+        status: 429,
+        retryAfter: header,
+      );
+      return (exception as ClientException).retryAfter;
+    }
+
+    test('can be a number of seconds', () {
+      expect(parse('30'), const Duration(seconds: 30));
+    });
+
+    test('can be a date', () {
+      final date = DateTime.now().add(const Duration(minutes: 2));
+      expect(parse(HttpDate.format(date))!.inSeconds, closeTo(119, 2));
+    });
+
+    test('is null when missing or invalid', () {
+      expect(parse(null), isNull);
+      expect(parse('soon'), isNull);
+    });
+  });
+
+  test('only 408 and 429 are retryable', () {
+    expect(const ClientException(408).isRetryable, isTrue);
+    expect(const ClientException(429).isRetryable, isTrue);
+    expect(const ClientException(400).isRetryable, isFalse);
+  });
 
   for (final status in [500, 503]) {
     test('$status is ServerException with the status', () {

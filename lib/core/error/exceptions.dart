@@ -28,11 +28,18 @@ final class NotFoundException extends RemoteException {
   const NotFoundException();
 }
 
-/// Any 4xx except 404. Retrying the same request will not help.
+/// Any 4xx except 404.
 final class ClientException extends RemoteException {
-  const ClientException(this.statusCode);
+  const ClientException(this.statusCode, {this.retryAfter});
 
   final int statusCode;
+
+  /// How long the server asked us to wait, if it did.
+  final Duration? retryAfter;
+
+  /// True for 408 (request timeout) and 429 (too many requests), which are
+  /// about timing. Any other 4xx would be rejected again.
+  bool get isRetryable => statusCode == 408 || statusCode == 429;
 
   @override
   String toString() => 'ClientException($statusCode)';

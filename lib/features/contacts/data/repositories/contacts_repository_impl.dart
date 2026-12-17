@@ -240,6 +240,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
         revision: waiting.revision + 1,
         // New data gets a fresh start, even if the old data failed.
         attempts: 0,
+        networkFailures: 0,
         nextAttemptAt: const Value(null),
         lastError: const Value(null),
       ),

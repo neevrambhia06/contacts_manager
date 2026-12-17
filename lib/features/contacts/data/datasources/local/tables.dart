@@ -60,7 +60,14 @@ class SyncQueue extends Table {
   /// Goes up each time another change is merged into this item. If it changed
   /// while a request was running, that request did not send the latest data.
   IntColumn get revision => integer().withDefault(const Constant(0))();
+
+  /// How often the server answered but could not handle the change. Limited by
+  /// `maxSyncAttempts`.
   IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// How often in a row the server could not be reached. Only makes the wait
+  /// longer, because being offline says nothing about the change itself.
+  IntColumn get networkFailures => integer().withDefault(const Constant(0))();
 
   /// When to retry after a failure. Null means as soon as possible.
   DateTimeColumn get nextAttemptAt => dateTime().nullable()();

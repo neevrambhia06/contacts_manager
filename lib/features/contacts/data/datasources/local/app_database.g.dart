@@ -1063,6 +1063,18 @@ class $SyncQueueTable extends SyncQueue
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _networkFailuresMeta = const VerificationMeta(
+    'networkFailures',
+  );
+  @override
+  late final GeneratedColumn<int> networkFailures = GeneratedColumn<int>(
+    'network_failures',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
     'nextAttemptAt',
   );
@@ -1105,6 +1117,7 @@ class $SyncQueueTable extends SyncQueue
     payload,
     revision,
     attempts,
+    networkFailures,
     nextAttemptAt,
     lastError,
     createdAt,
@@ -1153,6 +1166,15 @@ class $SyncQueueTable extends SyncQueue
       context.handle(
         _attemptsMeta,
         attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('network_failures')) {
+      context.handle(
+        _networkFailuresMeta,
+        networkFailures.isAcceptableOrUnknown(
+          data['network_failures']!,
+          _networkFailuresMeta,
+        ),
       );
     }
     if (data.containsKey('next_attempt_at')) {
@@ -1213,6 +1235,10 @@ class $SyncQueueTable extends SyncQueue
         DriftSqlType.int,
         data['${effectivePrefix}attempts'],
       )!,
+      networkFailures: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}network_failures'],
+      )!,
       nextAttemptAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}next_attempt_at'],
@@ -1248,7 +1274,14 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
   /// Goes up each time another change is merged into this item. If it changed
   /// while a request was running, that request did not send the latest data.
   final int revision;
+
+  /// How often the server answered but could not handle the change. Limited by
+  /// `maxSyncAttempts`.
   final int attempts;
+
+  /// How often in a row the server could not be reached. Only makes the wait
+  /// longer, because being offline says nothing about the change itself.
+  final int networkFailures;
 
   /// When to retry after a failure. Null means as soon as possible.
   final DateTime? nextAttemptAt;
@@ -1261,6 +1294,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     required this.payload,
     required this.revision,
     required this.attempts,
+    required this.networkFailures,
     this.nextAttemptAt,
     this.lastError,
     required this.createdAt,
@@ -1278,6 +1312,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     map['payload'] = Variable<String>(payload);
     map['revision'] = Variable<int>(revision);
     map['attempts'] = Variable<int>(attempts);
+    map['network_failures'] = Variable<int>(networkFailures);
     if (!nullToAbsent || nextAttemptAt != null) {
       map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
     }
@@ -1296,6 +1331,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       payload: Value(payload),
       revision: Value(revision),
       attempts: Value(attempts),
+      networkFailures: Value(networkFailures),
       nextAttemptAt: nextAttemptAt == null && nullToAbsent
           ? const Value.absent()
           : Value(nextAttemptAt),
@@ -1320,6 +1356,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       payload: serializer.fromJson<String>(json['payload']),
       revision: serializer.fromJson<int>(json['revision']),
       attempts: serializer.fromJson<int>(json['attempts']),
+      networkFailures: serializer.fromJson<int>(json['networkFailures']),
       nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
       lastError: serializer.fromJson<String?>(json['lastError']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -1337,6 +1374,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       'payload': serializer.toJson<String>(payload),
       'revision': serializer.toJson<int>(revision),
       'attempts': serializer.toJson<int>(attempts),
+      'networkFailures': serializer.toJson<int>(networkFailures),
       'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
       'lastError': serializer.toJson<String?>(lastError),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -1350,6 +1388,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     String? payload,
     int? revision,
     int? attempts,
+    int? networkFailures,
     Value<DateTime?> nextAttemptAt = const Value.absent(),
     Value<String?> lastError = const Value.absent(),
     DateTime? createdAt,
@@ -1360,6 +1399,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     payload: payload ?? this.payload,
     revision: revision ?? this.revision,
     attempts: attempts ?? this.attempts,
+    networkFailures: networkFailures ?? this.networkFailures,
     nextAttemptAt: nextAttemptAt.present
         ? nextAttemptAt.value
         : this.nextAttemptAt,
@@ -1376,6 +1416,9 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       payload: data.payload.present ? data.payload.value : this.payload,
       revision: data.revision.present ? data.revision.value : this.revision,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      networkFailures: data.networkFailures.present
+          ? data.networkFailures.value
+          : this.networkFailures,
       nextAttemptAt: data.nextAttemptAt.present
           ? data.nextAttemptAt.value
           : this.nextAttemptAt,
@@ -1393,6 +1436,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
           ..write('payload: $payload, ')
           ..write('revision: $revision, ')
           ..write('attempts: $attempts, ')
+          ..write('networkFailures: $networkFailures, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastError: $lastError, ')
           ..write('createdAt: $createdAt')
@@ -1408,6 +1452,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     payload,
     revision,
     attempts,
+    networkFailures,
     nextAttemptAt,
     lastError,
     createdAt,
@@ -1422,6 +1467,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
           other.payload == this.payload &&
           other.revision == this.revision &&
           other.attempts == this.attempts &&
+          other.networkFailures == this.networkFailures &&
           other.nextAttemptAt == this.nextAttemptAt &&
           other.lastError == this.lastError &&
           other.createdAt == this.createdAt);
@@ -1434,6 +1480,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
   final Value<String> payload;
   final Value<int> revision;
   final Value<int> attempts;
+  final Value<int> networkFailures;
   final Value<DateTime?> nextAttemptAt;
   final Value<String?> lastError;
   final Value<DateTime> createdAt;
@@ -1444,6 +1491,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     this.payload = const Value.absent(),
     this.revision = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.networkFailures = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastError = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1455,6 +1503,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     required String payload,
     this.revision = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.networkFailures = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastError = const Value.absent(),
     required DateTime createdAt,
@@ -1469,6 +1518,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     Expression<String>? payload,
     Expression<int>? revision,
     Expression<int>? attempts,
+    Expression<int>? networkFailures,
     Expression<DateTime>? nextAttemptAt,
     Expression<String>? lastError,
     Expression<DateTime>? createdAt,
@@ -1480,6 +1530,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
       if (payload != null) 'payload': payload,
       if (revision != null) 'revision': revision,
       if (attempts != null) 'attempts': attempts,
+      if (networkFailures != null) 'network_failures': networkFailures,
       if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
       if (lastError != null) 'last_error': lastError,
       if (createdAt != null) 'created_at': createdAt,
@@ -1493,6 +1544,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     Value<String>? payload,
     Value<int>? revision,
     Value<int>? attempts,
+    Value<int>? networkFailures,
     Value<DateTime?>? nextAttemptAt,
     Value<String?>? lastError,
     Value<DateTime>? createdAt,
@@ -1504,6 +1556,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
       payload: payload ?? this.payload,
       revision: revision ?? this.revision,
       attempts: attempts ?? this.attempts,
+      networkFailures: networkFailures ?? this.networkFailures,
       nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
       lastError: lastError ?? this.lastError,
       createdAt: createdAt ?? this.createdAt,
@@ -1533,6 +1586,9 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     if (attempts.present) {
       map['attempts'] = Variable<int>(attempts.value);
     }
+    if (networkFailures.present) {
+      map['network_failures'] = Variable<int>(networkFailures.value);
+    }
     if (nextAttemptAt.present) {
       map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt.value);
     }
@@ -1554,6 +1610,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
           ..write('payload: $payload, ')
           ..write('revision: $revision, ')
           ..write('attempts: $attempts, ')
+          ..write('networkFailures: $networkFailures, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastError: $lastError, ')
           ..write('createdAt: $createdAt')
@@ -2237,6 +2294,7 @@ typedef $$SyncQueueTableCreateCompanionBuilder = SyncQueueCompanion Function({
   required String payload,
   Value<int> revision,
   Value<int> attempts,
+  Value<int> networkFailures,
   Value<DateTime?> nextAttemptAt,
   Value<String?> lastError,
   required DateTime createdAt,
@@ -2248,6 +2306,7 @@ typedef $$SyncQueueTableUpdateCompanionBuilder = SyncQueueCompanion Function({
   Value<String> payload,
   Value<int> revision,
   Value<int> attempts,
+  Value<int> networkFailures,
   Value<DateTime?> nextAttemptAt,
   Value<String?> lastError,
   Value<DateTime> createdAt,
@@ -2290,6 +2349,11 @@ class $$SyncQueueTableFilterComposer
 
   ColumnFilters<int> get attempts => $composableBuilder(
     column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get networkFailures => $composableBuilder(
+    column: $table.networkFailures,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2348,6 +2412,11 @@ class $$SyncQueueTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get networkFailures => $composableBuilder(
+    column: $table.networkFailures,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get nextAttemptAt => $composableBuilder(
     column: $table.nextAttemptAt,
     builder: (column) => ColumnOrderings(column),
@@ -2392,6 +2461,11 @@ class $$SyncQueueTableAnnotationComposer
 
   GeneratedColumn<int> get attempts =>
       $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<int> get networkFailures => $composableBuilder(
+    column: $table.networkFailures,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get nextAttemptAt => $composableBuilder(
     column: $table.nextAttemptAt,
@@ -2442,6 +2516,7 @@ class $$SyncQueueTableTableManager
                 Value<String> payload = const Value.absent(),
                 Value<int> revision = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
+                Value<int> networkFailures = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -2452,6 +2527,7 @@ class $$SyncQueueTableTableManager
                 payload: payload,
                 revision: revision,
                 attempts: attempts,
+                networkFailures: networkFailures,
                 nextAttemptAt: nextAttemptAt,
                 lastError: lastError,
                 createdAt: createdAt,
@@ -2464,6 +2540,7 @@ class $$SyncQueueTableTableManager
                 required String payload,
                 Value<int> revision = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
+                Value<int> networkFailures = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 required DateTime createdAt,
@@ -2474,6 +2551,7 @@ class $$SyncQueueTableTableManager
                 payload: payload,
                 revision: revision,
                 attempts: attempts,
+                networkFailures: networkFailures,
                 nextAttemptAt: nextAttemptAt,
                 lastError: lastError,
                 createdAt: createdAt,

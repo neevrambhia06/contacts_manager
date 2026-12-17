@@ -18,6 +18,41 @@ Generated files are committed, so this is only needed after changing a model:
 dart run build_runner build --delete-conflicting-outputs
 ```
 
+## Offline sync
+
+Screens only ever read the local database. A change is saved to the contact and
+to the `sync_queue` table in one transaction, then sent by the `SyncEngine`.
+
+**One queue item per contact.** A new change is merged into the one that is
+already waiting, so the server never gets changes for one contact out of order:
+
+| Waiting | New | Result |
+|---|---|---|
+| create | update | create, with the new data |
+| create | delete | both disappear: the server never knew the contact |
+| update | update | update, with the new data |
+| update | delete | delete |
+| delete | any | rejected, the contact is gone |
+
+**Conflict: a contact changes while it is being sent.** Every merge raises the
+item's `revision`. When the server answers, the engine removes the item only if
+the revision is still the one it sent. Otherwise the newer data stays queued and
+is sent next. If the contact was deleted meanwhile, a late answer does nothing.
+
+**Failures.**
+
+| Result | What happens |
+|---|---|
+| No connection, timeout | Retried for as long as it takes, waiting 2s, 4s, 8s... up to 5 minutes (±20%). Never marks the change as failed. Tried at once when the device comes back online. |
+| 5xx, 408, 429, unexpected answer | Same waiting times, and at least `Retry-After` for a 429. Marked failed after 5 attempts. |
+| Other 4xx | Marked failed at once, as the server would refuse it again. |
+| 404 on update or delete | Counts as done: the contact is already gone there. |
+
+A failed change is sent again when the user taps Retry or edits the contact.
+
+The queue is sent at app start, after every change, when the device comes back
+online, and by a timer set to the next retry.
+
 ## Dependencies
 
 - `sqlite3_flutter_libs` is not needed: drift 2.32+ bundles SQLite itself.
@@ -40,9 +75,6 @@ flutter test
 - dummyjson doesn't persist writes, so once a contact is edited locally, the
   local version is authoritative and server refreshes no longer overwrite it.
 - Server contacts are listed by id, the order the API uses.
-- A change that fails 5 times is marked failed and waits for the user to retry
-  or edit the contact. If the server rejects it (4xx), it is marked failed at
-  once. A 404 on a server contact counts as done.
 
 ## Known issues
 

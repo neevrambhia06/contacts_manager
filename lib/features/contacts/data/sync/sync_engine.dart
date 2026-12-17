@@ -41,8 +41,15 @@ class SyncEngine {
   void start() {
     _connectivitySubscription = _connectivity.onStatusChange
         .where((isOnline) => isOnline)
-        .listen((_) => flush());
-    unawaited(flush());
+        .listen((_) => _flushNow());
+    unawaited(_flushNow());
+  }
+
+  /// The connection may be back, so do not wait for the rest of a backoff that
+  /// was about having no connection.
+  Future<void> _flushNow() async {
+    await _db.syncQueueDao.skipNetworkBackoff();
+    await flush();
   }
 
   void dispose() {
@@ -95,13 +102,10 @@ class SyncEngine {
       try {
         await _send(item);
       } on RemoteException catch (error) {
-        final retryAt = _now().add(_backoff.delayFor(item.attempts));
+        final retryAt = _retryTime(item, error);
         await _saveFailure(item, error, retryAt);
-        if (error is NoConnectionException ||
-            error is RequestTimeoutException) {
-          // We are probably offline, so the other items would fail as well.
-          return retryAt;
-        }
+        // We are probably offline, so the other items would fail as well.
+        if (_isConnectionProblem(error)) return retryAt;
         continue;
       }
       await _saveSuccess(item);
@@ -153,6 +157,7 @@ class SyncEngine {
                 ? SyncOperation.update
                 : current.operation,
             attempts: 0,
+            networkFailures: 0,
             nextAttemptAt: const Value(null),
             lastError: const Value(null),
           ),
@@ -176,6 +181,17 @@ class SyncEngine {
     });
   }
 
+  bool _isConnectionProblem(RemoteException error) =>
+      error is NoConnectionException || error is RequestTimeoutException;
+
+  DateTime _retryTime(SyncQueueItem item, RemoteException error) {
+    final delay = _backoff.delayFor(
+      _isConnectionProblem(error) ? item.networkFailures : item.attempts,
+    );
+    final minimum = error is ClientException ? error.retryAfter : null;
+    return _now().add(minimum != null && minimum > delay ? minimum : delay);
+  }
+
   Future<void> _saveFailure(
     SyncQueueItem sent,
     RemoteException error,
@@ -185,14 +201,33 @@ class SyncEngine {
       final current = await _db.syncQueueDao.pendingFor(sent.contactLocalId);
       if (current == null) return; // Deleted meanwhile, as in _saveSuccess.
 
-      // The server refused the request itself, so it would refuse it again.
-      final isPermanent =
-          error is ClientException || error is NotFoundException;
-      final attempts = isPermanent ? maxSyncAttempts : current.attempts + 1;
+      // Does not use up an attempt, so a long time offline never makes a
+      // change fail.
+      if (_isConnectionProblem(error)) {
+        await _db.syncQueueDao.updateItem(
+          current.copyWith(
+            networkFailures: current.networkFailures + 1,
+            nextAttemptAt: Value(retryAt),
+            lastError: Value('$error'),
+          ),
+        );
+        return;
+      }
 
+      // The server refused the data itself, so it would refuse it again.
+      final isPermanent =
+          error is NotFoundException ||
+          (error is ClientException && !error.isRetryable);
+
+      // But the user changed that data while it was being sent. The new data
+      // has not been refused, so leave it queued.
+      if (isPermanent && current.revision != sent.revision) return;
+
+      final attempts = isPermanent ? maxSyncAttempts : current.attempts + 1;
       await _db.syncQueueDao.updateItem(
         current.copyWith(
           attempts: attempts,
+          networkFailures: 0,
           nextAttemptAt: Value(retryAt),
           lastError: Value('$error'),
         ),

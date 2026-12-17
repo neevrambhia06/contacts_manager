@@ -244,6 +244,7 @@ void main() {
       await db.syncQueueDao.updateItem(
         (await queued(localId))!.copyWith(
           attempts: maxSyncAttempts,
+          networkFailures: 3,
           nextAttemptAt: Value(DateTime(2100)),
           lastError: const Value('timeout'),
         ),
@@ -267,6 +268,7 @@ void main() {
       final payload = jsonDecode(item.payload) as Map<String, dynamic>;
       expect(payload['firstName'], firstName);
       expect(item.attempts, 0);
+      expect(item.networkFailures, 0);
       expect(item.nextAttemptAt, isNull);
       expect(item.lastError, isNull);
     }
