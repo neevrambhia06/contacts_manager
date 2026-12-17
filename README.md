@@ -40,10 +40,18 @@ flutter test
 - dummyjson doesn't persist writes, so once a contact is edited locally, the
   local version is authoritative and server refreshes no longer overwrite it.
 - Server contacts are listed by id, the order the API uses.
-- A change that fails 5 times is marked failed and waits for the user to retry.
+- A change that fails 5 times is marked failed and waits for the user to retry
+  or edit the contact. If the server rejects it (4xx), it is marked failed at
+  once. A 404 on a server contact counts as done.
 
 ## Known issues
 
+- Online search saves only the first 20 matches. Older local matches still show.
+- If the app is killed after the server handled a create but before the result
+  was saved, the create is sent again. And if a contact is deleted while its
+  create is being sent, the server is not told to delete it. Both are harmless
+  with dummyjson, but a real server would need the local id sent along to spot
+  duplicates, and a follow-up delete.
 - Offline search ignores case for English letters only (SQLite's `LIKE`), so
   "é" does not find "É".
 - `go_router` is pinned to 17.x. Version 18 looks for `MaterialApp` from the

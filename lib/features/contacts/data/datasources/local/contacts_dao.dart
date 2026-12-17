@@ -38,6 +38,10 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
   Future<ContactRow?> getContact(String localId) =>
       _visibleById(localId).getSingleOrNull();
 
+  /// For syncing, which also has to send deletes.
+  Future<ContactRow> getRowEvenIfDeleted(String localId) =>
+      (select(contacts)..where((c) => c.localId.equals(localId))).getSingle();
+
   /// Saves contacts from the server without losing local changes: rows that
   /// were edited or deleted here, or have not synced, are left alone.
   Future<void> upsertFromServer(List<ContactDto> dtos) {
@@ -66,6 +70,13 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> updateFields(String localId, ContactsCompanion fields) =>
       (update(contacts)..where((c) => c.localId.equals(localId))).write(fields);
+
+  Future<void> markFailedAsPending() =>
+      (update(
+        contacts,
+      )..where((c) => c.syncStatus.equalsValue(SyncStatus.failed))).write(
+        const ContactsCompanion(syncStatus: Value(SyncStatus.pending)),
+      );
 
   /// Removes the row for good. To hide a contact, set `isDeleted` instead.
   Future<void> hardDelete(String localId) =>

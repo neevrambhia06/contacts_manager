@@ -34,6 +34,31 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase>
             ..orderBy([(q) => OrderingTerm.asc(q.id)]))
           .get();
 
+  /// The earliest retry still to come, or null if nothing waits for one.
+  Future<DateTime?> nextRetryAt(DateTime now) async {
+    final earliest = syncQueue.nextAttemptAt.min();
+    final row =
+        await (selectOnly(syncQueue)
+              ..addColumns([earliest])
+              ..where(
+                syncQueue.attempts.isSmallerThanValue(maxSyncAttempts) &
+                    syncQueue.nextAttemptAt.isBiggerThanValue(now),
+              ))
+            .getSingle();
+    return row.read(earliest);
+  }
+
+  /// Makes failed items due again, as if they had never been tried.
+  Future<void> resetFailedItems() =>
+      (update(
+        syncQueue,
+      )..where((q) => q.attempts.isBiggerOrEqualValue(maxSyncAttempts))).write(
+        const SyncQueueCompanion(
+          attempts: Value(0),
+          nextAttemptAt: Value(null),
+        ),
+      );
+
   // Not called update and delete, as drift's base class uses those names.
   Future<void> updateItem(SyncQueueItem item) =>
       update(syncQueue).replace(item);

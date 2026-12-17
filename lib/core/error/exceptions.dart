@@ -4,6 +4,10 @@
 /// the `Failure`s the rest of the app knows about.
 sealed class RemoteException implements Exception {
   const RemoteException();
+
+  /// Saved as `lastError` in the sync queue.
+  @override
+  String toString() => '$runtimeType';
 }
 
 /// Not called TimeoutException because dart:async already has one.
@@ -29,6 +33,9 @@ final class ClientException extends RemoteException {
   const ClientException(this.statusCode);
 
   final int statusCode;
+
+  @override
+  String toString() => 'ClientException($statusCode)';
 }
 
 /// A 5xx. Retrying later may help.
@@ -36,6 +43,9 @@ final class ServerException extends RemoteException {
   const ServerException(this.statusCode);
 
   final int statusCode;
+
+  @override
+  String toString() => 'ServerException($statusCode)';
 }
 
 /// Anything else, such as a bad certificate or a body that is not the JSON we
@@ -44,4 +54,7 @@ final class UnexpectedException extends RemoteException {
   const UnexpectedException(this.cause);
 
   final Object? cause;
+
+  @override
+  String toString() => 'UnexpectedException($cause)';
 }

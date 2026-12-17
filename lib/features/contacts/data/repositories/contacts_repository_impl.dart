@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/error/exceptions.dart';
@@ -263,3 +264,12 @@ class ContactsRepositoryImpl implements ContactsRepository {
     }
   }
 }
+
+final contactsRepositoryProvider = Provider<ContactsRepository>(
+  (ref) => ContactsRepositoryImpl(
+    ref.watch(appDatabaseProvider),
+    ref.watch(contactsRemoteDataSourceProvider),
+    ref.watch(connectivityServiceProvider),
+    ref.watch(syncEngineProvider),
+  ),
+);
