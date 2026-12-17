@@ -5,6 +5,7 @@ import 'package:contacts_manager/features/contacts/data/repositories/contacts_re
 import 'package:contacts_manager/features/contacts/domain/entities/sync_status.dart';
 import 'package:contacts_manager/features/contacts/presentation/screens/contact_detail_screen.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_list_skeleton.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/contact_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -195,6 +196,48 @@ void main() {
       await open(tester);
 
       expect(find.textContaining('waiting for connection'), findsNothing);
+    });
+  });
+
+  group('search', () {
+    setUp(() => repository.savePage(1, 5));
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows matches, and clearing shows the list again', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await search(tester, 'contact 3');
+      expect(find.byType(ContactTile), findsOneWidget);
+      expect(find.text('Offline results'), findsNothing);
+
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ContactTile), findsNWidgets(5));
+    });
+
+    testWidgets('no match', (tester) async {
+      await open(tester);
+
+      await search(tester, 'xyz');
+
+      expect(find.text('No contacts match "xyz"'), findsOneWidget);
+    });
+
+    testWidgets('offline shows saved matches with a hint', (tester) async {
+      repository.onSearchRemote = (_) async => const NetworkFailure();
+      await open(tester, isOnline: false);
+
+      await search(tester, 'contact 3');
+
+      expect(find.byType(ContactTile), findsOneWidget);
+      expect(find.text('Offline results'), findsOneWidget);
     });
   });
 

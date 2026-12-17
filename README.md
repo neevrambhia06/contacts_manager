@@ -77,6 +77,9 @@ flutter test
 - Server contacts are listed by id, the order the API uses.
 - At start the list shows what is saved, and loads a page only if fewer than 20
   contacts are. Pull to refresh to get the latest data.
+- Search always shows matches from the local database; the server only adds to
+  it. "Offline results" appears whenever the server could not be asked, also
+  when it answers with an error.
 
 ## Known issues
 

@@ -80,14 +80,7 @@ class _ContactListViewState extends ConsumerState<ContactListView> {
         itemBuilder: (context, index) {
           if (index == state.contacts.length) return _Footer(state: state);
           final contact = state.contacts[index];
-          return ContactTile(
-            key: ValueKey(contact.localId),
-            contact: contact,
-            onTap: () => context.goNamed(
-              Routes.detail,
-              pathParameters: {'id': contact.localId},
-            ),
-          );
+          return ContactTile(key: ValueKey(contact.localId), contact: contact);
         },
       ),
     );

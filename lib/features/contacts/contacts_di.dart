@@ -19,6 +19,14 @@ final refreshContactsProvider = Provider(
   (ref) => RefreshContacts(ref.watch(contactsRepositoryProvider)),
 );
 
+final searchRemoteProvider = Provider(
+  (ref) => SearchRemote(ref.watch(contactsRepositoryProvider)),
+);
+
+final watchSearchProvider = Provider(
+  (ref) => WatchSearch(ref.watch(contactsRepositoryProvider)),
+);
+
 final watchFailedCountProvider = Provider(
   (ref) => WatchFailedCount(ref.watch(contactsRepositoryProvider)),
 );

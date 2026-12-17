@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/sync_status.dart';
 import 'contact_avatar.dart';
 import 'sync_status_badge.dart';
 
+/// One contact in a list. Opens the contact when tapped.
 class ContactTile extends StatelessWidget {
-  const ContactTile({super.key, required this.contact, required this.onTap});
+  const ContactTile({super.key, required this.contact});
 
   final Contact contact;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     // ListTile already gives the texts the width left between the avatar and
     // the badge, so a long one is cut off and cannot overflow.
     return ListTile(
-      onTap: onTap,
+      onTap: () => context.goNamed(
+        Routes.detail,
+        pathParameters: {'id': contact.localId},
+      ),
       leading: ContactAvatar(contact: contact),
       title: _OneLine(contact.fullName, missing: 'No name'),
       subtitle: Column(
