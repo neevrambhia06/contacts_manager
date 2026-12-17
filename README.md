@@ -36,9 +36,13 @@ flutter test
 - Contacts created on this device stay `isLocalOnly` after sync, because
   dummyjson never persists them; later update/delete 404s on these are treated
   as success.
+- Server contacts are listed by id, the order the API uses.
+- A change that fails 5 times is marked failed and waits for the user to retry.
 
 ## Known issues
 
+- Offline search ignores case for English letters only (SQLite's `LIKE`), so
+  "é" does not find "É".
 - `go_router` is pinned to 17.x. Version 18 looks for `MaterialApp` from the
   separate `material_ui` package, so with `package:flutter/material.dart` it
   would silently drop Material page transitions.

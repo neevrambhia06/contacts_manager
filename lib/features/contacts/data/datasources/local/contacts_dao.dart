@@ -1,0 +1,90 @@
+import 'package:drift/drift.dart';
+
+import '../../../domain/entities/sync_status.dart';
+import '../../models/contact_dto.dart';
+import '../../models/contact_mappers.dart';
+import 'app_database.dart';
+import 'tables.dart';
+
+part 'contacts_dao.g.dart';
+
+@DriftAccessor(tables: [Contacts])
+class ContactsDao extends DatabaseAccessor<AppDatabase>
+    with _$ContactsDaoMixin {
+  ContactsDao(super.attachedDatabase);
+
+  Stream<List<ContactRow>> watchContacts(int limit) =>
+      (_visibleInOrder()..limit(limit)).watch();
+
+  /// LIKE ignores case for English letters only, so "é" does not match "É".
+  Stream<List<ContactRow>> watchSearch(String query) {
+    final pattern = '%${_escapeLike(query.trim())}%';
+    Expression<bool> matches(Expression<String> text) =>
+        text.like(pattern, escapeChar: r'\');
+
+    return (_visibleInOrder()..where(
+          (c) =>
+              matches(c.firstName) |
+              matches(c.lastName) |
+              matches(c.firstName + const Constant(' ') + c.lastName) |
+              matches(c.email),
+        ))
+        .watch();
+  }
+
+  Stream<ContactRow?> watchContact(String localId) =>
+      _visibleById(localId).watchSingleOrNull();
+
+  Future<ContactRow?> getContact(String localId) =>
+      _visibleById(localId).getSingleOrNull();
+
+  /// Saves contacts from the server without losing local changes: rows that
+  /// are waiting to sync, failed to sync or were deleted here are left alone.
+  Future<void> upsertFromServer(List<ContactDto> dtos) {
+    final now = DateTime.now();
+    return transaction(() async {
+      for (final dto in dtos) {
+        final existing = await (select(
+          contacts,
+        )..where((c) => c.remoteId.equals(dto.id))).getSingleOrNull();
+
+        if (existing == null) {
+          await into(contacts).insert(dto.toNewRow(now));
+        } else if (existing.syncStatus == SyncStatus.synced &&
+            !existing.isDeleted) {
+          await (update(contacts)
+                ..where((c) => c.localId.equals(existing.localId)))
+              .write(dto.toUpdatedFields(now));
+        }
+      }
+    });
+  }
+
+  /// Returns 0 when there are no contacts.
+  Future<int> minSortIndex() => _readSortIndex(contacts.sortIndex.min());
+
+  /// Returns 0 when there are no contacts.
+  Future<int> maxSortIndex() => _readSortIndex(contacts.sortIndex.max());
+
+  Future<int> _readSortIndex(Expression<int> expression) async {
+    final row = await (selectOnly(
+      contacts,
+    )..addColumns([expression])).getSingle();
+    return row.read(expression) ?? 0;
+  }
+
+  SimpleSelectStatement<$ContactsTable, ContactRow> _visibleInOrder() =>
+      select(contacts)
+        ..where((c) => c.isDeleted.not())
+        ..orderBy([(c) => OrderingTerm.asc(c.sortIndex)]);
+
+  SimpleSelectStatement<$ContactsTable, ContactRow> _visibleById(
+    String localId,
+  ) =>
+      select(contacts)
+        ..where((c) => c.localId.equals(localId) & c.isDeleted.not());
+
+  /// Makes `%` and `_` match themselves instead of acting as wildcards.
+  String _escapeLike(String text) =>
+      text.replaceAllMapped(RegExp(r'[\\%_]'), (match) => '\\${match[0]}');
+}
