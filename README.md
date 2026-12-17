@@ -1,0 +1,29 @@
+# Contacts Manager
+
+An offline-first contacts app built with Flutter, using
+[dummyjson.com/users](https://dummyjson.com/docs/users) as its API.
+
+## Setup
+
+Built with **Flutter 3.47.7** (stable), Dart 3.13.5.
+
+```sh
+flutter pub get
+flutter run
+```
+
+Generated files are committed, so this is only needed after changing a model:
+
+```sh
+dart run build_runner build --delete-conflicting-outputs
+```
+
+## Tests
+
+```sh
+flutter test
+```
+
+## Assumptions
+
+- The app targets Android and iOS only.
