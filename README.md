@@ -27,3 +27,7 @@ flutter test
 ## Assumptions
 
 - The app targets Android and iOS only.
+- Only names, email, phone, city and company can be edited. Photo, birth date
+  and gender are shown as the API returns them.
+- "Local only" means created on this device. The flag stays set after the create
+  syncs, because dummyjson never stores the contact.
