@@ -18,8 +18,8 @@ mixin _$Contact {
 /// Generated on the device, so a contact has a stable id before (and
 /// whether or not) the server ever gives it one.
  String get localId; int? get remoteId; String get firstName; String? get lastName; String? get email; String? get phone; String? get imageUrl; String? get city; String? get company; DateTime? get birthDate; String? get gender; SyncStatus get syncStatus;/// True for contacts created on this device. It stays true after the
-/// create has synced: dummyjson returns a [remoteId] but stores nothing,
-/// so an update or delete sent to that id would get a 404.
+/// create has synced, because dummyjson does not store them. Later updates
+/// and deletes have nothing to change on the server, so they are not sent.
  bool get isLocalOnly; DateTime get updatedAt;
 /// Create a copy of Contact
 /// with the given fields replaced by the non-null parameter values.
@@ -248,8 +248,8 @@ class _Contact extends Contact {
 @override final  String? gender;
 @override final  SyncStatus syncStatus;
 /// True for contacts created on this device. It stays true after the
-/// create has synced: dummyjson returns a [remoteId] but stores nothing,
-/// so an update or delete sent to that id would get a 404.
+/// create has synced, because dummyjson does not store them. Later updates
+/// and deletes have nothing to change on the server, so they are not sent.
 @override final  bool isLocalOnly;
 @override final  DateTime updatedAt;
 

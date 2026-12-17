@@ -7,7 +7,8 @@ import '../../../domain/entities/sync_status.dart';
 class Contacts extends Table {
   TextColumn get localId => text()();
 
-  /// Null until the server knows the contact. SQLite allows many nulls in a
+  /// Null for contacts created on this device: dummyjson gives every new
+  /// contact the same id and does not store it. SQLite allows many nulls in a
   /// unique column.
   IntColumn get remoteId => integer().nullable().unique()();
   TextColumn get firstName => text()();
@@ -23,10 +24,17 @@ class Contacts extends Table {
   TextColumn get gender => text().nullable()();
   TextColumn get syncStatus => textEnum<SyncStatus>()();
 
-  /// Deleted contacts stay as hidden rows. Otherwise the next refresh would
-  /// bring them back, as the server still has them.
+  /// Deleted server contacts stay as hidden rows, even after the delete has
+  /// synced. Otherwise the next refresh would bring them back, as the server
+  /// still has them.
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
   BoolColumn get isLocalOnly => boolean().withDefault(const Constant(false))();
+
+  /// True once the user has created or edited the contact, and never reset.
+  /// The server does not keep our changes, so from then on its data is older
+  /// than ours.
+  BoolColumn get isLocallyModified =>
+      boolean().withDefault(const Constant(false))();
   DateTimeColumn get updatedAt => dateTime()();
 
   /// Position in the list, lowest first.
@@ -37,14 +45,21 @@ class Contacts extends Table {
 }
 
 /// Local changes waiting to be sent, oldest first by [id].
+///
+/// Each contact has at most one item, so a later change is merged into it and
+/// can never be sent before an earlier one.
 @DataClassName('SyncQueueItem')
 class SyncQueue extends Table {
   IntColumn get id => integer().autoIncrement()();
-  TextColumn get contactLocalId => text()();
+  TextColumn get contactLocalId => text().unique()();
   TextColumn get operation => textEnum<SyncOperation>()();
 
   /// JSON body to send.
   TextColumn get payload => text()();
+
+  /// Goes up each time another change is merged into this item. If it changed
+  /// while a request was running, that request did not send the latest data.
+  IntColumn get revision => integer().withDefault(const Constant(0))();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 
   /// When to retry after a failure. Null means as soon as possible.

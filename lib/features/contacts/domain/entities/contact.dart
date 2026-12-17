@@ -23,8 +23,8 @@ abstract class Contact with _$Contact {
     required SyncStatus syncStatus,
 
     /// True for contacts created on this device. It stays true after the
-    /// create has synced: dummyjson returns a [remoteId] but stores nothing,
-    /// so an update or delete sent to that id would get a 404.
+    /// create has synced, because dummyjson does not store them. Later updates
+    /// and deletes have nothing to change on the server, so they are not sent.
     required bool isLocalOnly,
     required DateTime updatedAt,
   }) = _Contact;

@@ -33,9 +33,12 @@ flutter test
 - The app targets Android and iOS only.
 - Only names, email, phone, city and company can be edited. Photo, birth date
   and gender are shown as the API returns them.
-- Contacts created on this device stay `isLocalOnly` after sync, because
-  dummyjson never persists them; later update/delete 404s on these are treated
-  as success.
+- Contacts created on this device stay `isLocalOnly` after sync and get no
+  remote id, because dummyjson never persists them and returns the same id for
+  every create. Later updates and deletes complete locally without a network
+  call, as the server has nothing to update or delete.
+- dummyjson doesn't persist writes, so once a contact is edited locally, the
+  local version is authoritative and server refreshes no longer overwrite it.
 - Server contacts are listed by id, the order the API uses.
 - A change that fails 5 times is marked failed and waits for the user to retry.
 

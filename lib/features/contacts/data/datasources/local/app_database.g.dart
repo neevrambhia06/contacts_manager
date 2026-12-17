@@ -162,6 +162,21 @@ class $ContactsTable extends Contacts
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isLocallyModifiedMeta = const VerificationMeta(
+    'isLocallyModified',
+  );
+  @override
+  late final GeneratedColumn<bool> isLocallyModified = GeneratedColumn<bool>(
+    'is_locally_modified',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_locally_modified" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -200,6 +215,7 @@ class $ContactsTable extends Contacts
     syncStatus,
     isDeleted,
     isLocalOnly,
+    isLocallyModified,
     updatedAt,
     sortIndex,
   ];
@@ -300,6 +316,15 @@ class $ContactsTable extends Contacts
         ),
       );
     }
+    if (data.containsKey('is_locally_modified')) {
+      context.handle(
+        _isLocallyModifiedMeta,
+        isLocallyModified.isAcceptableOrUnknown(
+          data['is_locally_modified']!,
+          _isLocallyModifiedMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -383,6 +408,10 @@ class $ContactsTable extends Contacts
         DriftSqlType.bool,
         data['${effectivePrefix}is_local_only'],
       )!,
+      isLocallyModified: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_locally_modified'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -406,7 +435,8 @@ class $ContactsTable extends Contacts
 class ContactRow extends DataClass implements Insertable<ContactRow> {
   final String localId;
 
-  /// Null until the server knows the contact. SQLite allows many nulls in a
+  /// Null for contacts created on this device: dummyjson gives every new
+  /// contact the same id and does not store it. SQLite allows many nulls in a
   /// unique column.
   final int? remoteId;
   final String firstName;
@@ -422,10 +452,16 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
   final String? gender;
   final SyncStatus syncStatus;
 
-  /// Deleted contacts stay as hidden rows. Otherwise the next refresh would
-  /// bring them back, as the server still has them.
+  /// Deleted server contacts stay as hidden rows, even after the delete has
+  /// synced. Otherwise the next refresh would bring them back, as the server
+  /// still has them.
   final bool isDeleted;
   final bool isLocalOnly;
+
+  /// True once the user has created or edited the contact, and never reset.
+  /// The server does not keep our changes, so from then on its data is older
+  /// than ours.
+  final bool isLocallyModified;
   final DateTime updatedAt;
 
   /// Position in the list, lowest first.
@@ -445,6 +481,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     required this.syncStatus,
     required this.isDeleted,
     required this.isLocalOnly,
+    required this.isLocallyModified,
     required this.updatedAt,
     required this.sortIndex,
   });
@@ -487,6 +524,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     }
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['is_local_only'] = Variable<bool>(isLocalOnly);
+    map['is_locally_modified'] = Variable<bool>(isLocallyModified);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['sort_index'] = Variable<int>(sortIndex);
     return map;
@@ -524,6 +562,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       syncStatus: Value(syncStatus),
       isDeleted: Value(isDeleted),
       isLocalOnly: Value(isLocalOnly),
+      isLocallyModified: Value(isLocallyModified),
       updatedAt: Value(updatedAt),
       sortIndex: Value(sortIndex),
     );
@@ -551,6 +590,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       ),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       isLocalOnly: serializer.fromJson<bool>(json['isLocalOnly']),
+      isLocallyModified: serializer.fromJson<bool>(json['isLocallyModified']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       sortIndex: serializer.fromJson<int>(json['sortIndex']),
     );
@@ -575,6 +615,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       ),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'isLocalOnly': serializer.toJson<bool>(isLocalOnly),
+      'isLocallyModified': serializer.toJson<bool>(isLocallyModified),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'sortIndex': serializer.toJson<int>(sortIndex),
     };
@@ -595,6 +636,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     SyncStatus? syncStatus,
     bool? isDeleted,
     bool? isLocalOnly,
+    bool? isLocallyModified,
     DateTime? updatedAt,
     int? sortIndex,
   }) => ContactRow(
@@ -612,6 +654,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     syncStatus: syncStatus ?? this.syncStatus,
     isDeleted: isDeleted ?? this.isDeleted,
     isLocalOnly: isLocalOnly ?? this.isLocalOnly,
+    isLocallyModified: isLocallyModified ?? this.isLocallyModified,
     updatedAt: updatedAt ?? this.updatedAt,
     sortIndex: sortIndex ?? this.sortIndex,
   );
@@ -635,6 +678,9 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       isLocalOnly: data.isLocalOnly.present
           ? data.isLocalOnly.value
           : this.isLocalOnly,
+      isLocallyModified: data.isLocallyModified.present
+          ? data.isLocallyModified.value
+          : this.isLocallyModified,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       sortIndex: data.sortIndex.present ? data.sortIndex.value : this.sortIndex,
     );
@@ -657,6 +703,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           ..write('syncStatus: $syncStatus, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('isLocalOnly: $isLocalOnly, ')
+          ..write('isLocallyModified: $isLocallyModified, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('sortIndex: $sortIndex')
           ..write(')'))
@@ -679,6 +726,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     syncStatus,
     isDeleted,
     isLocalOnly,
+    isLocallyModified,
     updatedAt,
     sortIndex,
   );
@@ -700,6 +748,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           other.syncStatus == this.syncStatus &&
           other.isDeleted == this.isDeleted &&
           other.isLocalOnly == this.isLocalOnly &&
+          other.isLocallyModified == this.isLocallyModified &&
           other.updatedAt == this.updatedAt &&
           other.sortIndex == this.sortIndex);
 }
@@ -719,6 +768,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
   final Value<SyncStatus> syncStatus;
   final Value<bool> isDeleted;
   final Value<bool> isLocalOnly;
+  final Value<bool> isLocallyModified;
   final Value<DateTime> updatedAt;
   final Value<int> sortIndex;
   final Value<int> rowid;
@@ -737,6 +787,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     this.syncStatus = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.isLocalOnly = const Value.absent(),
+    this.isLocallyModified = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.sortIndex = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -756,6 +807,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     required SyncStatus syncStatus,
     this.isDeleted = const Value.absent(),
     this.isLocalOnly = const Value.absent(),
+    this.isLocallyModified = const Value.absent(),
     required DateTime updatedAt,
     required int sortIndex,
     this.rowid = const Value.absent(),
@@ -779,6 +831,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     Expression<String>? syncStatus,
     Expression<bool>? isDeleted,
     Expression<bool>? isLocalOnly,
+    Expression<bool>? isLocallyModified,
     Expression<DateTime>? updatedAt,
     Expression<int>? sortIndex,
     Expression<int>? rowid,
@@ -798,6 +851,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
       if (syncStatus != null) 'sync_status': syncStatus,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (isLocalOnly != null) 'is_local_only': isLocalOnly,
+      if (isLocallyModified != null) 'is_locally_modified': isLocallyModified,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (sortIndex != null) 'sort_index': sortIndex,
       if (rowid != null) 'rowid': rowid,
@@ -819,6 +873,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     Value<SyncStatus>? syncStatus,
     Value<bool>? isDeleted,
     Value<bool>? isLocalOnly,
+    Value<bool>? isLocallyModified,
     Value<DateTime>? updatedAt,
     Value<int>? sortIndex,
     Value<int>? rowid,
@@ -838,6 +893,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
       syncStatus: syncStatus ?? this.syncStatus,
       isDeleted: isDeleted ?? this.isDeleted,
       isLocalOnly: isLocalOnly ?? this.isLocalOnly,
+      isLocallyModified: isLocallyModified ?? this.isLocallyModified,
       updatedAt: updatedAt ?? this.updatedAt,
       sortIndex: sortIndex ?? this.sortIndex,
       rowid: rowid ?? this.rowid,
@@ -891,6 +947,9 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     if (isLocalOnly.present) {
       map['is_local_only'] = Variable<bool>(isLocalOnly.value);
     }
+    if (isLocallyModified.present) {
+      map['is_locally_modified'] = Variable<bool>(isLocallyModified.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -920,6 +979,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
           ..write('syncStatus: $syncStatus, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('isLocalOnly: $isLocalOnly, ')
+          ..write('isLocallyModified: $isLocallyModified, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('sortIndex: $sortIndex, ')
           ..write('rowid: $rowid')
@@ -957,6 +1017,7 @@ class $SyncQueueTable extends SyncQueue
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   @override
   late final GeneratedColumnWithTypeConverter<SyncOperation, String> operation =
@@ -977,6 +1038,18 @@ class $SyncQueueTable extends SyncQueue
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
   );
   static const VerificationMeta _attemptsMeta = const VerificationMeta(
     'attempts',
@@ -1030,6 +1103,7 @@ class $SyncQueueTable extends SyncQueue
     contactLocalId,
     operation,
     payload,
+    revision,
     attempts,
     nextAttemptAt,
     lastError,
@@ -1068,6 +1142,12 @@ class $SyncQueueTable extends SyncQueue
       );
     } else if (isInserting) {
       context.missing(_payloadMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
     }
     if (data.containsKey('attempts')) {
       context.handle(
@@ -1125,6 +1205,10 @@ class $SyncQueueTable extends SyncQueue
         DriftSqlType.string,
         data['${effectivePrefix}payload'],
       )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
       attempts: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}attempts'],
@@ -1160,6 +1244,10 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
 
   /// JSON body to send.
   final String payload;
+
+  /// Goes up each time another change is merged into this item. If it changed
+  /// while a request was running, that request did not send the latest data.
+  final int revision;
   final int attempts;
 
   /// When to retry after a failure. Null means as soon as possible.
@@ -1171,6 +1259,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     required this.contactLocalId,
     required this.operation,
     required this.payload,
+    required this.revision,
     required this.attempts,
     this.nextAttemptAt,
     this.lastError,
@@ -1187,6 +1276,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       );
     }
     map['payload'] = Variable<String>(payload);
+    map['revision'] = Variable<int>(revision);
     map['attempts'] = Variable<int>(attempts);
     if (!nullToAbsent || nextAttemptAt != null) {
       map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
@@ -1204,6 +1294,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
       contactLocalId: Value(contactLocalId),
       operation: Value(operation),
       payload: Value(payload),
+      revision: Value(revision),
       attempts: Value(attempts),
       nextAttemptAt: nextAttemptAt == null && nullToAbsent
           ? const Value.absent()
@@ -1227,6 +1318,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
         serializer.fromJson<String>(json['operation']),
       ),
       payload: serializer.fromJson<String>(json['payload']),
+      revision: serializer.fromJson<int>(json['revision']),
       attempts: serializer.fromJson<int>(json['attempts']),
       nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
       lastError: serializer.fromJson<String?>(json['lastError']),
@@ -1243,6 +1335,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
         $SyncQueueTable.$converteroperation.toJson(operation),
       ),
       'payload': serializer.toJson<String>(payload),
+      'revision': serializer.toJson<int>(revision),
       'attempts': serializer.toJson<int>(attempts),
       'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
       'lastError': serializer.toJson<String?>(lastError),
@@ -1255,6 +1348,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     String? contactLocalId,
     SyncOperation? operation,
     String? payload,
+    int? revision,
     int? attempts,
     Value<DateTime?> nextAttemptAt = const Value.absent(),
     Value<String?> lastError = const Value.absent(),
@@ -1264,6 +1358,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     contactLocalId: contactLocalId ?? this.contactLocalId,
     operation: operation ?? this.operation,
     payload: payload ?? this.payload,
+    revision: revision ?? this.revision,
     attempts: attempts ?? this.attempts,
     nextAttemptAt: nextAttemptAt.present
         ? nextAttemptAt.value
@@ -1279,6 +1374,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
           : this.contactLocalId,
       operation: data.operation.present ? data.operation.value : this.operation,
       payload: data.payload.present ? data.payload.value : this.payload,
+      revision: data.revision.present ? data.revision.value : this.revision,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       nextAttemptAt: data.nextAttemptAt.present
           ? data.nextAttemptAt.value
@@ -1295,6 +1391,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
           ..write('contactLocalId: $contactLocalId, ')
           ..write('operation: $operation, ')
           ..write('payload: $payload, ')
+          ..write('revision: $revision, ')
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastError: $lastError, ')
@@ -1309,6 +1406,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
     contactLocalId,
     operation,
     payload,
+    revision,
     attempts,
     nextAttemptAt,
     lastError,
@@ -1322,6 +1420,7 @@ class SyncQueueItem extends DataClass implements Insertable<SyncQueueItem> {
           other.contactLocalId == this.contactLocalId &&
           other.operation == this.operation &&
           other.payload == this.payload &&
+          other.revision == this.revision &&
           other.attempts == this.attempts &&
           other.nextAttemptAt == this.nextAttemptAt &&
           other.lastError == this.lastError &&
@@ -1333,6 +1432,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
   final Value<String> contactLocalId;
   final Value<SyncOperation> operation;
   final Value<String> payload;
+  final Value<int> revision;
   final Value<int> attempts;
   final Value<DateTime?> nextAttemptAt;
   final Value<String?> lastError;
@@ -1342,6 +1442,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     this.contactLocalId = const Value.absent(),
     this.operation = const Value.absent(),
     this.payload = const Value.absent(),
+    this.revision = const Value.absent(),
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastError = const Value.absent(),
@@ -1352,6 +1453,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     required String contactLocalId,
     required SyncOperation operation,
     required String payload,
+    this.revision = const Value.absent(),
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastError = const Value.absent(),
@@ -1365,6 +1467,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     Expression<String>? contactLocalId,
     Expression<String>? operation,
     Expression<String>? payload,
+    Expression<int>? revision,
     Expression<int>? attempts,
     Expression<DateTime>? nextAttemptAt,
     Expression<String>? lastError,
@@ -1375,6 +1478,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
       if (contactLocalId != null) 'contact_local_id': contactLocalId,
       if (operation != null) 'operation': operation,
       if (payload != null) 'payload': payload,
+      if (revision != null) 'revision': revision,
       if (attempts != null) 'attempts': attempts,
       if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
       if (lastError != null) 'last_error': lastError,
@@ -1387,6 +1491,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     Value<String>? contactLocalId,
     Value<SyncOperation>? operation,
     Value<String>? payload,
+    Value<int>? revision,
     Value<int>? attempts,
     Value<DateTime?>? nextAttemptAt,
     Value<String?>? lastError,
@@ -1397,6 +1502,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
       contactLocalId: contactLocalId ?? this.contactLocalId,
       operation: operation ?? this.operation,
       payload: payload ?? this.payload,
+      revision: revision ?? this.revision,
       attempts: attempts ?? this.attempts,
       nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
       lastError: lastError ?? this.lastError,
@@ -1421,6 +1527,9 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
     if (payload.present) {
       map['payload'] = Variable<String>(payload.value);
     }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
     if (attempts.present) {
       map['attempts'] = Variable<int>(attempts.value);
     }
@@ -1443,6 +1552,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueItem> {
           ..write('contactLocalId: $contactLocalId, ')
           ..write('operation: $operation, ')
           ..write('payload: $payload, ')
+          ..write('revision: $revision, ')
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastError: $lastError, ')
@@ -1695,6 +1805,7 @@ typedef $$ContactsTableCreateCompanionBuilder = ContactsCompanion Function({
   required SyncStatus syncStatus,
   Value<bool> isDeleted,
   Value<bool> isLocalOnly,
+  Value<bool> isLocallyModified,
   required DateTime updatedAt,
   required int sortIndex,
   Value<int> rowid,
@@ -1714,6 +1825,7 @@ typedef $$ContactsTableUpdateCompanionBuilder = ContactsCompanion Function({
   Value<SyncStatus> syncStatus,
   Value<bool> isDeleted,
   Value<bool> isLocalOnly,
+  Value<bool> isLocallyModified,
   Value<DateTime> updatedAt,
   Value<int> sortIndex,
   Value<int> rowid,
@@ -1796,6 +1908,11 @@ class $$ContactsTableFilterComposer
 
   ColumnFilters<bool> get isLocalOnly => $composableBuilder(
     column: $table.isLocalOnly,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isLocallyModified => $composableBuilder(
+    column: $table.isLocallyModified,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1889,6 +2006,11 @@ class $$ContactsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isLocallyModified => $composableBuilder(
+    column: $table.isLocallyModified,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -1956,6 +2078,11 @@ class $$ContactsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get isLocallyModified => $composableBuilder(
+    column: $table.isLocallyModified,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
@@ -2008,6 +2135,7 @@ class $$ContactsTableTableManager
                 Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<bool> isLocalOnly = const Value.absent(),
+                Value<bool> isLocallyModified = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> sortIndex = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2026,6 +2154,7 @@ class $$ContactsTableTableManager
                 syncStatus: syncStatus,
                 isDeleted: isDeleted,
                 isLocalOnly: isLocalOnly,
+                isLocallyModified: isLocallyModified,
                 updatedAt: updatedAt,
                 sortIndex: sortIndex,
                 rowid: rowid,
@@ -2046,6 +2175,7 @@ class $$ContactsTableTableManager
                 required SyncStatus syncStatus,
                 Value<bool> isDeleted = const Value.absent(),
                 Value<bool> isLocalOnly = const Value.absent(),
+                Value<bool> isLocallyModified = const Value.absent(),
                 required DateTime updatedAt,
                 required int sortIndex,
                 Value<int> rowid = const Value.absent(),
@@ -2064,6 +2194,7 @@ class $$ContactsTableTableManager
                 syncStatus: syncStatus,
                 isDeleted: isDeleted,
                 isLocalOnly: isLocalOnly,
+                isLocallyModified: isLocallyModified,
                 updatedAt: updatedAt,
                 sortIndex: sortIndex,
                 rowid: rowid,
@@ -2104,6 +2235,7 @@ typedef $$SyncQueueTableCreateCompanionBuilder = SyncQueueCompanion Function({
   required String contactLocalId,
   required SyncOperation operation,
   required String payload,
+  Value<int> revision,
   Value<int> attempts,
   Value<DateTime?> nextAttemptAt,
   Value<String?> lastError,
@@ -2114,6 +2246,7 @@ typedef $$SyncQueueTableUpdateCompanionBuilder = SyncQueueCompanion Function({
   Value<String> contactLocalId,
   Value<SyncOperation> operation,
   Value<String> payload,
+  Value<int> revision,
   Value<int> attempts,
   Value<DateTime?> nextAttemptAt,
   Value<String?> lastError,
@@ -2147,6 +2280,11 @@ class $$SyncQueueTableFilterComposer
 
   ColumnFilters<String> get payload => $composableBuilder(
     column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2200,6 +2338,11 @@ class $$SyncQueueTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get attempts => $composableBuilder(
     column: $table.attempts,
     builder: (column) => ColumnOrderings(column),
@@ -2243,6 +2386,9 @@ class $$SyncQueueTableAnnotationComposer
 
   GeneratedColumn<String> get payload =>
       $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
 
   GeneratedColumn<int> get attempts =>
       $composableBuilder(column: $table.attempts, builder: (column) => column);
@@ -2294,6 +2440,7 @@ class $$SyncQueueTableTableManager
                 Value<String> contactLocalId = const Value.absent(),
                 Value<SyncOperation> operation = const Value.absent(),
                 Value<String> payload = const Value.absent(),
+                Value<int> revision = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
@@ -2303,6 +2450,7 @@ class $$SyncQueueTableTableManager
                 contactLocalId: contactLocalId,
                 operation: operation,
                 payload: payload,
+                revision: revision,
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 lastError: lastError,
@@ -2314,6 +2462,7 @@ class $$SyncQueueTableTableManager
                 required String contactLocalId,
                 required SyncOperation operation,
                 required String payload,
+                Value<int> revision = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
@@ -2323,6 +2472,7 @@ class $$SyncQueueTableTableManager
                 contactLocalId: contactLocalId,
                 operation: operation,
                 payload: payload,
+                revision: revision,
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 lastError: lastError,

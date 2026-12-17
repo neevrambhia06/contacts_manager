@@ -16,12 +16,10 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase>
 
   Future<int> enqueue(SyncQueueCompanion item) => into(syncQueue).insert(item);
 
-  /// Every queued change for one contact, oldest first.
-  Future<List<SyncQueueItem>> pendingFor(String contactLocalId) =>
-      (select(syncQueue)
-            ..where((q) => q.contactLocalId.equals(contactLocalId))
-            ..orderBy([(q) => OrderingTerm.asc(q.id)]))
-          .get();
+  /// The contact's queued change, even if it failed or waits for a retry.
+  Future<SyncQueueItem?> pendingFor(String contactLocalId) => (select(
+    syncQueue,
+  )..where((q) => q.contactLocalId.equals(contactLocalId))).getSingleOrNull();
 
   /// Items to send now, oldest first. Leaves out failed items and those still
   /// waiting for their retry time.

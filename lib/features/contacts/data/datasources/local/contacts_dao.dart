@@ -39,7 +39,7 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
       _visibleById(localId).getSingleOrNull();
 
   /// Saves contacts from the server without losing local changes: rows that
-  /// are waiting to sync, failed to sync or were deleted here are left alone.
+  /// were edited or deleted here, or have not synced, are left alone.
   Future<void> upsertFromServer(List<ContactDto> dtos) {
     final now = DateTime.now();
     return transaction(() async {
@@ -51,7 +51,8 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
         if (existing == null) {
           await into(contacts).insert(dto.toNewRow(now));
         } else if (existing.syncStatus == SyncStatus.synced &&
-            !existing.isDeleted) {
+            !existing.isDeleted &&
+            !existing.isLocallyModified) {
           await (update(contacts)
                 ..where((c) => c.localId.equals(existing.localId)))
               .write(dto.toUpdatedFields(now));

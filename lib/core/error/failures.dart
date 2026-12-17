@@ -23,8 +23,7 @@ final class ServerFailure extends Failure {
   final int statusCode;
 }
 
-/// Separate from [ServerFailure] because sync treats it differently: a 404
-/// can be expected, as dummyjson never stores the contacts we create.
+/// The server does not have this contact.
 final class NotFoundFailure extends Failure {
   const NotFoundFailure();
 }

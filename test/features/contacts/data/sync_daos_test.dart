@@ -44,21 +44,33 @@ void main() {
       expect(due.map((item) => item.id), [first, retryNow, last]);
     });
 
-    test('pendingFor returns all changes of one contact in order', () async {
-      final first = await enqueue('a');
-      await enqueue('b');
-      final second = await enqueue('a', attempts: maxSyncAttempts);
+    test(
+      'pendingFor finds an item even while it waits or has failed',
+      () async {
+        final waiting = await enqueue(
+          'a',
+          nextAttemptAt: now.add(const Duration(hours: 1)),
+        );
+        final failed = await enqueue('b', attempts: maxSyncAttempts);
 
-      final items = await dao.pendingFor('a');
+        expect((await dao.pendingFor('a'))?.id, waiting);
+        expect((await dao.pendingFor('b'))?.id, failed);
+        expect(await dao.pendingFor('c'), isNull);
+      },
+    );
 
-      expect(items.map((item) => item.id), [first, second]);
+    test('a contact cannot have two items', () async {
+      await enqueue('a');
+
+      await expectLater(enqueue('a'), throwsA(isA<SqliteException>()));
+      expect((await dao.pendingFor('a'))?.revision, 0);
     });
 
     test('updateItem and deleteItem change only that item', () async {
       final a = await enqueue('a');
       final b = await enqueue('b');
 
-      final item = (await dao.pendingFor('a')).single;
+      final item = (await dao.pendingFor('a'))!;
       await dao.updateItem(
         item.copyWith(attempts: 2, lastError: const Value('timeout')),
       );

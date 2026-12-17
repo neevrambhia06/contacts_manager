@@ -77,6 +77,23 @@ void main() {
       });
     }
 
+    test('does not overwrite an edited contact once it has synced', () async {
+      await dao.upsertFromServer([const ContactDto(id: 7, firstName: 'Ava')]);
+      await changeLocally(
+        7,
+        const ContactsCompanion(
+          firstName: Value('My edit'),
+          isLocallyModified: Value(true),
+        ),
+      );
+
+      await dao.upsertFromServer([const ContactDto(id: 7, firstName: 'Ava')]);
+
+      final row = await rowFor(7);
+      expect(row.syncStatus, SyncStatus.synced);
+      expect(row.firstName, 'My edit');
+    });
+
     test('does not bring back a deleted contact, even once synced', () async {
       await dao.upsertFromServer([const ContactDto(id: 7, firstName: 'Ava')]);
       await changeLocally(7, const ContactsCompanion(isDeleted: Value(true)));
