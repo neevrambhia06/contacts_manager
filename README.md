@@ -33,5 +33,12 @@ flutter test
 - The app targets Android and iOS only.
 - Only names, email, phone, city and company can be edited. Photo, birth date
   and gender are shown as the API returns them.
-- "Local only" means created on this device. The flag stays set after the create
-  syncs, because dummyjson never stores the contact.
+- Contacts created on this device stay `isLocalOnly` after sync, because
+  dummyjson never persists them; later update/delete 404s on these are treated
+  as success.
+
+## Known issues
+
+- `go_router` is pinned to 17.x. Version 18 looks for `MaterialApp` from the
+  separate `material_ui` package, so with `package:flutter/material.dart` it
+  would silently drop Material page transitions.
