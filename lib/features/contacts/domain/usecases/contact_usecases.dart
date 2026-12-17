@@ -87,6 +87,13 @@ class WatchFailedCount {
   Stream<int> call() => _repository.watchFailedCount();
 }
 
+class WatchPendingChanges {
+  const WatchPendingChanges(this._repository);
+  final ContactsRepository _repository;
+
+  Stream<PendingChanges> call() => _repository.watchPendingChanges();
+}
+
 class RetryFailed {
   const RetryFailed(this._repository);
   final ContactsRepository _repository;

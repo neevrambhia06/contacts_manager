@@ -1,0 +1,32 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'data/repositories/contacts_repository_impl.dart';
+import 'domain/usecases/contact_usecases.dart';
+
+// Connects the domain to the data layer. The presentation layer imports only
+// this file, so it never sees a data class. Tests replace everything below by
+// overriding `contactsRepositoryProvider`.
+
+final watchContactsProvider = Provider(
+  (ref) => WatchContacts(ref.watch(contactsRepositoryProvider)),
+);
+
+final loadNextPageProvider = Provider(
+  (ref) => LoadNextPage(ref.watch(contactsRepositoryProvider)),
+);
+
+final refreshContactsProvider = Provider(
+  (ref) => RefreshContacts(ref.watch(contactsRepositoryProvider)),
+);
+
+final watchFailedCountProvider = Provider(
+  (ref) => WatchFailedCount(ref.watch(contactsRepositoryProvider)),
+);
+
+final watchPendingChangesProvider = Provider(
+  (ref) => WatchPendingChanges(ref.watch(contactsRepositoryProvider)),
+);
+
+final retryFailedProvider = Provider(
+  (ref) => RetryFailed(ref.watch(contactsRepositoryProvider)),
+);

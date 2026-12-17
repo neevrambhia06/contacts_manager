@@ -2,6 +2,10 @@ import '../../../../core/error/failures.dart';
 import '../entities/contact.dart';
 import '../entities/contact_draft.dart';
 
+/// Changes that are queued and will be sent without the user doing anything.
+/// `isConnectionDown` is true if the last try could not reach the server.
+typedef PendingChanges = ({int count, bool isConnectionDown});
+
 /// The app's only access to contacts.
 ///
 /// Contacts are always read from the local database. Methods that use the
@@ -48,6 +52,8 @@ abstract interface class ContactsRepository {
 
   /// How many contacts have a change that failed to sync.
   Stream<int> watchFailedCount();
+
+  Stream<PendingChanges> watchPendingChanges();
 
   /// Puts every failed change back in the queue and tries again.
   Future<void> retryFailed();

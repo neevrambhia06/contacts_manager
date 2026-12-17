@@ -26,3 +26,10 @@ class ConnectivityService {
 final connectivityServiceProvider = Provider<ConnectivityService>(
   (ref) => ConnectivityService(Connectivity()),
 );
+
+/// The status now, and every change after that.
+final isOnlineProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.watch(connectivityServiceProvider);
+  yield await service.isOnline;
+  yield* service.onStatusChange;
+});

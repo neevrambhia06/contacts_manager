@@ -1,14 +1,28 @@
 import 'package:contacts_manager/app/app.dart';
 import 'package:contacts_manager/app/router.dart';
+import 'package:contacts_manager/core/network/connectivity_service.dart';
+import 'package:contacts_manager/features/contacts/data/repositories/contacts_repository_impl.dart';
 import 'package:contacts_manager/features/contacts/presentation/screens/contact_detail_screen.dart';
 import 'package:contacts_manager/features/contacts/presentation/screens/contact_form_screen.dart';
 import 'package:contacts_manager/features/contacts/presentation/screens/contact_list_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../features/contacts/fake_contacts_repository.dart';
+
 void main() {
   Future<void> openPath(WidgetTester tester, String path) async {
-    await tester.pumpWidget(const ProviderScope(child: ContactsApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          contactsRepositoryProvider.overrideWithValue(
+            FakeContactsRepository(),
+          ),
+          isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+        ],
+        child: const ContactsApp(),
+      ),
+    );
     final element = tester.element(find.byType(ContactsApp));
     ProviderScope.containerOf(element).read(routerProvider).go(path);
     await tester.pumpAndSettle();

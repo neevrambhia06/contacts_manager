@@ -75,6 +75,8 @@ flutter test
 - dummyjson doesn't persist writes, so once a contact is edited locally, the
   local version is authoritative and server refreshes no longer overwrite it.
 - Server contacts are listed by id, the order the API uses.
+- At start the list shows what is saved, and loads a page only if fewer than 20
+  contacts are. Pull to refresh to get the latest data.
 
 ## Known issues
 

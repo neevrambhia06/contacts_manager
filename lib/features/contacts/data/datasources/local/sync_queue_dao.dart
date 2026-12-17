@@ -41,6 +41,11 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase>
             ]))
           .get();
 
+  /// Every item that has not failed, due or not.
+  Stream<List<SyncQueueItem>> watchPending() => (select(
+    syncQueue,
+  )..where((q) => q.attempts.isSmallerThanValue(maxSyncAttempts))).watch();
+
   /// The earliest retry still to come, or null if nothing waits for one.
   Future<DateTime?> nextRetryAt(DateTime now) async {
     final earliest = syncQueue.nextAttemptAt.min();

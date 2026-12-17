@@ -62,6 +62,15 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Stream<int> watchFailedCount() => _db.contactsDao.watchFailedCount();
 
+  @override
+  Stream<PendingChanges> watchPendingChanges() =>
+      _db.syncQueueDao.watchPending().map(
+        (items) => (
+          count: items.length,
+          isConnectionDown: items.any((item) => item.networkFailures > 0),
+        ),
+      );
+
   // ---- Fetching: saves to the database, which updates the streams above ----
 
   @override

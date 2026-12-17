@@ -360,6 +360,28 @@ void main() {
     });
   });
 
+  test('watchPendingChanges counts changes that have not failed', () async {
+    final first = await repository.createContact(ava);
+    await repository.createContact(eva);
+    expect(await repository.watchPendingChanges().first, (
+      count: 2,
+      isConnectionDown: false,
+    ));
+
+    final item = (await queued(first))!;
+    await db.syncQueueDao.updateItem(item.copyWith(networkFailures: 1));
+    expect(await repository.watchPendingChanges().first, (
+      count: 2,
+      isConnectionDown: true,
+    ));
+
+    await db.syncQueueDao.updateItem(item.copyWith(attempts: maxSyncAttempts));
+    expect(await repository.watchPendingChanges().first, (
+      count: 1,
+      isConnectionDown: false,
+    ));
+  });
+
   test('retryFailed is passed on to the sync engine', () async {
     when(() => syncEngine.retryFailed()).thenAnswer((_) async {});
 

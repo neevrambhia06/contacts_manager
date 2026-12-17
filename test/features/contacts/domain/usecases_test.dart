@@ -102,6 +102,14 @@ void main() {
     expect(WatchFailedCount(repository)(), emits(2));
   });
 
+  test('WatchPendingChanges', () {
+    const pending = (count: 2, isConnectionDown: true);
+    when(() => repository.watchPendingChanges())
+        .thenAnswer((_) => Stream.value(pending));
+
+    expect(WatchPendingChanges(repository)(), emits(pending));
+  });
+
   test('RetryFailed', () async {
     when(() => repository.retryFailed()).thenAnswer((_) async {});
 

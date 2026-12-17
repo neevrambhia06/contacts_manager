@@ -4,14 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/contacts/presentation/screens/contact_detail_screen.dart';
 import '../features/contacts/presentation/screens/contact_form_screen.dart';
 import '../features/contacts/presentation/screens/contact_list_screen.dart';
-
-/// Route names, so widgets navigate with `goNamed` instead of building paths.
-abstract final class Routes {
-  static const list = 'list';
-  static const newContact = 'newContact';
-  static const detail = 'detail';
-  static const edit = 'edit';
-}
+import 'routes.dart';
 
 /// A provider rather than a global, so every test gets its own router.
 final routerProvider = Provider<GoRouter>((ref) {
