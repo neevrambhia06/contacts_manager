@@ -5,7 +5,8 @@ enum SyncStatus {
   /// Waiting in the sync queue, including between automatic retries.
   pending,
 
-  /// Automatic retries ran out, so the user has to retry.
+  /// Automatic retries ran out or the server rejected the change, so the user
+  /// has to retry or edit the contact.
   failed,
 }
 

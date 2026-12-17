@@ -3,6 +3,7 @@
 /// repository.
 library;
 
+import '../../../../core/error/failures.dart';
 import '../entities/contact.dart';
 import '../entities/contact_draft.dart';
 import '../repositories/contacts_repository.dart';
@@ -33,7 +34,7 @@ class SearchRemote {
   const SearchRemote(this._repository);
   final ContactsRepository _repository;
 
-  Future<void> call(String query) => _repository.searchRemote(query);
+  Future<Failure?> call(String query) => _repository.searchRemote(query);
 }
 
 class WatchSearch {

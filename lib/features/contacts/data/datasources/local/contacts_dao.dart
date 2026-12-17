@@ -61,6 +61,25 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  Future<void> insertContact(ContactsCompanion row) =>
+      into(contacts).insert(row);
+
+  Future<void> updateFields(String localId, ContactsCompanion fields) =>
+      (update(contacts)..where((c) => c.localId.equals(localId))).write(fields);
+
+  /// Removes the row for good. To hide a contact, set `isDeleted` instead.
+  Future<void> hardDelete(String localId) =>
+      (delete(contacts)..where((c) => c.localId.equals(localId))).go();
+
+  /// Includes deleted contacts, as the user must know when a delete failed.
+  Stream<int> watchFailedCount() {
+    final count = contacts.localId.count();
+    final query = selectOnly(contacts)
+      ..addColumns([count])
+      ..where(contacts.syncStatus.equalsValue(SyncStatus.failed));
+    return query.map((row) => row.read(count)!).watchSingle();
+  }
+
   /// Returns 0 when there are no contacts.
   Future<int> minSortIndex() => _readSortIndex(contacts.sortIndex.min());
 

@@ -47,15 +47,3 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(database.close);
   return database;
 });
-
-final contactsDaoProvider = Provider<ContactsDao>(
-  (ref) => ref.watch(appDatabaseProvider).contactsDao,
-);
-
-final syncQueueDaoProvider = Provider<SyncQueueDao>(
-  (ref) => ref.watch(appDatabaseProvider).syncQueueDao,
-);
-
-final syncMetaDaoProvider = Provider<SyncMetaDao>(
-  (ref) => ref.watch(appDatabaseProvider).syncMetaDao,
-);

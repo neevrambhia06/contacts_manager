@@ -23,7 +23,7 @@ final class ServerFailure extends Failure {
   final int statusCode;
 }
 
-/// The server does not have this contact.
+/// The contact does not exist, here or on the server, or was deleted.
 final class NotFoundFailure extends Failure {
   const NotFoundFailure();
 }

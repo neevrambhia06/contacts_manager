@@ -1,3 +1,4 @@
+import 'package:contacts_manager/core/error/failures.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact_draft.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/sync_status.dart';
@@ -46,11 +47,10 @@ void main() {
   });
 
   test('SearchRemote', () async {
-    when(() => repository.searchRemote('emi')).thenAnswer((_) async {});
+    when(() => repository.searchRemote('emi'))
+        .thenAnswer((_) async => const NetworkFailure());
 
-    await SearchRemote(repository)('emi');
-
-    verify(() => repository.searchRemote('emi')).called(1);
+    expect(await SearchRemote(repository)('emi'), isA<NetworkFailure>());
   });
 
   test('WatchSearch', () {

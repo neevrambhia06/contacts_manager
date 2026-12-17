@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/entities/contact.dart';
+import '../../domain/entities/contact_draft.dart';
 import '../../domain/entities/sync_status.dart';
 import '../datasources/local/app_database.dart';
 import 'contact_dto.dart';
@@ -28,6 +29,21 @@ extension ContactDtoMapper on ContactDto {
     // The server lists contacts by id. Using the id as position keeps that
     // order even when a search saves a contact before its page is loaded.
     sortIndex: Value(id),
+  );
+}
+
+extension ContactDraftMapper on ContactDraft {
+  /// The fields to save when the user creates or edits a contact.
+  ContactsCompanion toLocalChange(DateTime now) => ContactsCompanion(
+    firstName: Value(firstName),
+    lastName: Value(lastName),
+    email: Value(email),
+    phone: Value(phone),
+    city: Value(city),
+    company: Value(company),
+    syncStatus: const Value(SyncStatus.pending),
+    isLocallyModified: const Value(true),
+    updatedAt: Value(now),
   );
 }
 

@@ -179,6 +179,23 @@ void main() {
     expect(await dao.getContact('remote-7'), isNull);
   });
 
+  test('watchFailedCount includes contacts whose delete failed', () async {
+    await dao.upsertFromServer(const [
+      ContactDto(id: 1, firstName: 'A'),
+      ContactDto(id: 2, firstName: 'B'),
+    ]);
+    expect(await dao.watchFailedCount().first, 0);
+
+    await changeLocally(
+      1,
+      const ContactsCompanion(
+        isDeleted: Value(true),
+        syncStatus: Value(SyncStatus.failed),
+      ),
+    );
+    expect(await dao.watchFailedCount().first, 1);
+  });
+
   test('min and max sortIndex', () async {
     expect(await dao.minSortIndex(), 0);
     expect(await dao.maxSortIndex(), 0);

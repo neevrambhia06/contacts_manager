@@ -40,12 +40,4 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> deleteItem(int id) =>
       (delete(syncQueue)..where((q) => q.id.equals(id))).go();
-
-  Stream<int> watchFailedCount() {
-    final count = syncQueue.id.count();
-    final query = selectOnly(syncQueue)
-      ..addColumns([count])
-      ..where(syncQueue.attempts.isBiggerOrEqualValue(maxSyncAttempts));
-    return query.map((row) => row.read(count)!).watchSingle();
-  }
 }

@@ -1,3 +1,4 @@
+import '../../../../core/error/failures.dart';
 import '../entities/contact.dart';
 import '../entities/contact_draft.dart';
 
@@ -11,6 +12,7 @@ abstract interface class ContactsRepository {
   Stream<List<Contact>> watchContacts({required int limit});
 
   /// Fetches the next page. Returns false when there are no more pages.
+  /// Calling it while a page is loading waits for that same page.
   Future<bool> loadNextPage();
 
   /// Fetches page one again, keeping local changes that have not synced.
@@ -19,9 +21,10 @@ abstract interface class ContactsRepository {
   /// Fetches server matches for [query] into the local database, where
   /// [watchSearch] picks them up.
   ///
-  /// A new call cancels the previous one, which then completes normally,
-  /// because being replaced by a newer search is not an error.
-  Future<void> searchRemote(String query);
+  /// Returns the failure and does not throw it, because [watchSearch] still
+  /// has local results to show. Returns null on success, and also when a newer
+  /// call cancelled this one.
+  Future<Failure?> searchRemote(String query);
 
   /// Local contacts whose name or email matches [query]. Works offline.
   Stream<List<Contact>> watchSearch(String query);
@@ -35,13 +38,15 @@ abstract interface class ContactsRepository {
   /// Saves locally and queues the sync. Returns the new contact's local id.
   Future<String> createContact(ContactDraft draft);
 
-  /// Saves locally and queues the sync.
+  /// Saves locally and queues the sync. Throws a [NotFoundFailure] if the
+  /// contact was deleted.
   Future<void> updateContact(String localId, ContactDraft draft);
 
-  /// Hides the contact immediately and queues the sync.
+  /// Hides the contact immediately and queues the sync. Throws a
+  /// [NotFoundFailure] if it was already deleted.
   Future<void> deleteContact(String localId);
 
-  /// How many changes ran out of automatic retries.
+  /// How many contacts have a change that failed to sync.
   Stream<int> watchFailedCount();
 
   /// Puts every failed change back in the queue and tries again.

@@ -81,14 +81,6 @@ void main() {
       expect(left.single.attempts, 2);
       expect(left.single.lastError, 'timeout');
     });
-
-    test('watchFailedCount counts items that ran out of attempts', () async {
-      await enqueue('a', attempts: maxSyncAttempts - 1);
-      expect(await dao.watchFailedCount().first, 0);
-
-      await enqueue('b', attempts: maxSyncAttempts);
-      expect(await dao.watchFailedCount().first, 1);
-    });
   });
 
   test(
