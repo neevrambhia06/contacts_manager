@@ -18,6 +18,10 @@ Generated files are committed, so this is only needed after changing a model:
 dart run build_runner build --delete-conflicting-outputs
 ```
 
+## Dependencies
+
+- `sqlite3_flutter_libs` is not needed: drift 2.32+ bundles SQLite itself.
+
 ## Tests
 
 ```sh
