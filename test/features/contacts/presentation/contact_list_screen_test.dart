@@ -255,6 +255,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testOnSmallScreens('offline search fits above the keyboard', (tester) async {
+    repository
+      ..savePage(1, 5)
+      ..setSyncStatus(failed: 1)
+      ..onSearchRemote = (_) async => const NetworkFailure();
+    await open(tester, isOnline: false);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+
+    for (final query in ['contact', 'xyz']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('shows initials when the photo cannot load', (tester) async {
     // Image.network always fails in widget tests.
     repository.save([

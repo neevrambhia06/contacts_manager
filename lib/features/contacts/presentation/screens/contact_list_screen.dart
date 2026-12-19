@@ -17,12 +17,15 @@ class ContactListScreen extends ConsumerWidget {
     final isSearching = ref.watch(
       contactSearchProvider.select((state) => state.query.isNotEmpty),
     );
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       appBar: AppBar(title: const ContactSearchField()),
       body: SafeArea(
         child: Column(
           children: [
-            const SyncBanner(),
+            // In landscape the keyboard leaves no room for both the banner and
+            // the results.
+            if (!isKeyboardOpen) const SyncBanner(),
             Expanded(
               child: isSearching
                   ? const ContactSearchResults()
