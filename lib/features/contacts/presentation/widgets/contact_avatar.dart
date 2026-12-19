@@ -15,6 +15,7 @@ class ContactAvatar extends StatelessWidget {
       _initials(contact),
       // The circle does not grow with the text size, so neither may the text.
       textScaler: TextScaler.noScaling,
+      style: TextStyle(fontSize: radius * 0.8),
     );
     final imageUrl = contact.imageUrl;
 

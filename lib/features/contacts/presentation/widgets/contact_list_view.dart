@@ -55,10 +55,7 @@ class _ContactListViewState extends ConsumerState<ContactListView> {
 
   Future<void> _refresh() async {
     final failure = await ref.read(contactListProvider.notifier).refresh();
-    if (failure == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failureMessage(failure))));
+    if (failure != null && mounted) showFailure(context, failure);
   }
 
   @override

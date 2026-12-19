@@ -5,6 +5,7 @@ import '../../../../app/routes.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/sync_status.dart';
 import 'contact_avatar.dart';
+import 'optional_text.dart';
 import 'sync_status_badge.dart';
 
 /// One contact in a list. Opens the contact when tapped.
@@ -23,39 +24,17 @@ class ContactTile extends StatelessWidget {
         pathParameters: {'id': contact.localId},
       ),
       leading: ContactAvatar(contact: contact),
-      title: _OneLine(contact.fullName, missing: 'No name'),
+      title: OptionalText(contact.fullName, missing: 'No name', maxLines: 1),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _OneLine(contact.email, missing: 'No email'),
-          _OneLine(contact.phone, missing: 'No phone number'),
+          OptionalText(contact.email, missing: 'No email', maxLines: 1),
+          OptionalText(contact.phone, missing: 'No phone number', maxLines: 1),
         ],
       ),
       trailing: contact.syncStatus == SyncStatus.synced
           ? null
           : SyncStatusBadge(status: contact.syncStatus),
     );
-  }
-}
-
-class _OneLine extends StatelessWidget {
-  const _OneLine(this.text, {required this.missing});
-
-  final String? text;
-
-  /// What a screen reader says instead of the dash.
-  final String missing;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = this.text;
-    if (text == null || text.isEmpty) {
-      return Text(
-        '—',
-        semanticsLabel: missing,
-        style: TextStyle(color: Theme.of(context).colorScheme.outline),
-      );
-    }
-    return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
   }
 }

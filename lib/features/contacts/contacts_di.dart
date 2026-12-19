@@ -27,6 +27,14 @@ final watchSearchProvider = Provider(
   (ref) => WatchSearch(ref.watch(contactsRepositoryProvider)),
 );
 
+final watchContactProvider = Provider(
+  (ref) => WatchContact(ref.watch(contactsRepositoryProvider)),
+);
+
+final deleteContactProvider = Provider(
+  (ref) => DeleteContact(ref.watch(contactsRepositoryProvider)),
+);
+
 final watchFailedCountProvider = Provider(
   (ref) => WatchFailedCount(ref.watch(contactsRepositoryProvider)),
 );
