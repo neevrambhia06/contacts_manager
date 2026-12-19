@@ -31,6 +31,18 @@ final watchContactProvider = Provider(
   (ref) => WatchContact(ref.watch(contactsRepositoryProvider)),
 );
 
+final getContactProvider = Provider(
+  (ref) => GetContact(ref.watch(contactsRepositoryProvider)),
+);
+
+final createContactProvider = Provider(
+  (ref) => CreateContact(ref.watch(contactsRepositoryProvider)),
+);
+
+final updateContactProvider = Provider(
+  (ref) => UpdateContact(ref.watch(contactsRepositoryProvider)),
+);
+
 final deleteContactProvider = Provider(
   (ref) => DeleteContact(ref.watch(contactsRepositoryProvider)),
 );
