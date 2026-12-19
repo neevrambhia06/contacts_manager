@@ -196,15 +196,13 @@ void main() {
     expect(await dao.watchFailedCount().first, 1);
   });
 
-  test('min and max sortIndex', () async {
+  test('minSortIndex', () async {
     expect(await dao.minSortIndex(), 0);
-    expect(await dao.maxSortIndex(), 0);
 
     await dao.upsertFromServer(const [
       ContactDto(id: 3, firstName: 'A'),
       ContactDto(id: 8, firstName: 'B'),
     ]);
     expect(await dao.minSortIndex(), 3);
-    expect(await dao.maxSortIndex(), 8);
   });
 }

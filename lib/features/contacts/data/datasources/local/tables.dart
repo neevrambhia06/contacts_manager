@@ -75,7 +75,7 @@ class SyncQueue extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
-/// Small values about paging and refresh that must survive a restart.
+/// Small values about paging that must survive a restart.
 @DataClassName('SyncMetaRow')
 class SyncMeta extends Table {
   TextColumn get key => text()();

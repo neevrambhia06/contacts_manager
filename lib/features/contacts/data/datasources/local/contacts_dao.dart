@@ -92,16 +92,10 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Returns 0 when there are no contacts.
-  Future<int> minSortIndex() => _readSortIndex(contacts.sortIndex.min());
-
-  /// Returns 0 when there are no contacts.
-  Future<int> maxSortIndex() => _readSortIndex(contacts.sortIndex.max());
-
-  Future<int> _readSortIndex(Expression<int> expression) async {
-    final row = await (selectOnly(
-      contacts,
-    )..addColumns([expression])).getSingle();
-    return row.read(expression) ?? 0;
+  Future<int> minSortIndex() async {
+    final lowest = contacts.sortIndex.min();
+    final row = await (selectOnly(contacts)..addColumns([lowest])).getSingle();
+    return row.read(lowest) ?? 0;
   }
 
   SimpleSelectStatement<$ContactsTable, ContactRow> _visibleInOrder() =>

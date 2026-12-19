@@ -98,13 +98,6 @@ void main() {
     );
   });
 
-  test('fetchById reads one user', () async {
-    adapter.body = {'id': 7, 'firstName': 'Ava'};
-
-    expect((await dataSource.fetchById(7)).firstName, 'Ava');
-    expect(adapter.lastRequest.path, '/users/7');
-  });
-
   test('create posts the draft in API shape and returns the new id', () async {
     adapter
       ..body = {'id': 209}

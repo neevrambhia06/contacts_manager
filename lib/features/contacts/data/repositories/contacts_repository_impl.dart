@@ -104,7 +104,6 @@ class ContactsRepositoryImpl implements ContactsRepository {
       final nextSkip = max(oldSkip, skip + _pageSize);
       await _db.syncMetaDao.set(SyncMetaKey.nextSkip, nextSkip);
       await _db.syncMetaDao.set(SyncMetaKey.total, page.total);
-      await _db.syncMetaDao.set(SyncMetaKey.lastRefreshedAt, DateTime.now());
       return nextSkip < page.total;
     });
   }

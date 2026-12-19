@@ -22,8 +22,6 @@ abstract interface class ContactsRemoteDataSource {
     CancelToken? cancelToken,
   });
 
-  Future<ContactDto> fetchById(int id);
-
   /// Returns the id the server gave the contact. dummyjson does not store it,
   /// and returns the same id for every create.
   Future<int> create(ContactDraft draft);
@@ -73,14 +71,6 @@ class DioContactsRemoteDataSource implements ContactsRemoteDataSource {
         cancelToken: cancelToken,
       ),
       parse: _parsePage,
-    );
-  }
-
-  @override
-  Future<ContactDto> fetchById(int id) {
-    return _send(
-      () => _dio.get('/users/$id'),
-      parse: (body) => ContactDto.fromJson(body as Map<String, dynamic>),
     );
   }
 

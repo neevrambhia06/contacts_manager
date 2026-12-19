@@ -91,10 +91,8 @@ void main() {
 
       await dao.set(SyncMetaKey.nextSkip, 20);
       await dao.set(SyncMetaKey.nextSkip, 40);
-      await dao.set(SyncMetaKey.lastRefreshedAt, now);
 
       expect(await dao.get(SyncMetaKey.nextSkip), 40);
-      expect(await dao.get(SyncMetaKey.lastRefreshedAt), now);
       expect(await dao.get(SyncMetaKey.total), isNull);
     },
   );
