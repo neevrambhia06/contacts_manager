@@ -1,34 +1,20 @@
-import 'package:contacts_manager/app/app.dart';
 import 'package:contacts_manager/core/error/failures.dart';
-import 'package:contacts_manager/core/network/connectivity_service.dart';
-import 'package:contacts_manager/features/contacts/data/repositories/contacts_repository_impl.dart';
-import 'package:contacts_manager/features/contacts/domain/entities/sync_status.dart';
 import 'package:contacts_manager/features/contacts/presentation/screens/contact_detail_screen.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_list_skeleton.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_tile.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fake_contacts_repository.dart';
+import '../test_app.dart';
 
 void main() {
   late FakeContactsRepository repository;
 
   setUp(() => repository = FakeContactsRepository());
 
-  Future<void> open(WidgetTester tester, {bool isOnline = true}) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          contactsRepositoryProvider.overrideWithValue(repository),
-          isOnlineProvider.overrideWith((ref) => Stream.value(isOnline)),
-        ],
-        child: const ContactsApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
+  Future<void> open(WidgetTester tester, {bool isOnline = true}) =>
+      openApp(tester, repository, isOnline: isOnline);
 
   testWidgets('shows a skeleton while loading, then the contacts', (
     tester,
@@ -254,33 +240,19 @@ void main() {
     expect(screen.localId, 'remote-2');
   });
 
-  testWidgets('odd contacts fit on a small screen with large text', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 480);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+  testOnSmallScreens('odd contacts fit', (tester) async {
     repository
-      ..save([
-        testContact(
-          1,
-          firstName: 'Wolfeschlegelsteinhausenberger' * 5,
-        ).copyWith(
-          email: '${'long' * 30}@example.com',
-          syncStatus: SyncStatus.failed,
-        ),
-        testContact(2, firstName: '👩‍👩‍👧 محمد\n李'),
-        testContact(3, firstName: ''),
-      ])
+      ..save(oddContacts)
       ..setSyncStatus(failed: 1);
-
-    // An overflow would throw here and fail the test.
     await open(tester);
 
     expect(find.byTooltip('Sync failed'), findsOneWidget);
-    expect(find.text('—'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Zoë Ångström-Çelik'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows initials when the photo cannot load', (tester) async {

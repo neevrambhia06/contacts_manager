@@ -27,6 +27,12 @@ class FakeContactsRepository implements ContactsRepository {
   Future<bool> Function() onLoadNextPage = () async => false;
   Future<void> Function() onRefresh = () async {};
   Future<Failure?> Function(String query) onSearchRemote = (_) async => null;
+
+  /// Runs before a create, update or delete is saved.
+  Future<void> Function() onChange = () async {};
+  final created = <ContactDraft>[];
+  final updated = <(String, ContactDraft)>[];
+  final deleted = <String>[];
   int loadCalls = 0;
   int retryCalls = 0;
 
@@ -101,13 +107,26 @@ class FakeContactsRepository implements ContactsRepository {
   );
 
   @override
-  Future<String> createContact(ContactDraft draft) =>
-      throw UnimplementedError();
+  Future<String> createContact(ContactDraft draft) async {
+    created.add(draft);
+    await onChange();
+    return 'new-${created.length}';
+  }
 
   @override
-  Future<void> updateContact(String localId, ContactDraft draft) =>
-      throw UnimplementedError();
+  Future<void> updateContact(String localId, ContactDraft draft) async {
+    updated.add((localId, draft));
+    await onChange();
+  }
 
   @override
-  Future<void> deleteContact(String localId) => throw UnimplementedError();
+  Future<void> deleteContact(String localId) async {
+    deleted.add(localId);
+    await onChange();
+    _saved = [
+      for (final contact in _saved)
+        if (contact.localId != localId) contact,
+    ];
+    _changes.add(null);
+  }
 }
