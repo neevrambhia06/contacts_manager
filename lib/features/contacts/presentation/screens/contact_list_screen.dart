@@ -8,6 +8,7 @@ import '../widgets/contact_list_view.dart';
 import '../widgets/contact_search_field.dart';
 import '../widgets/contact_search_results.dart';
 import '../widgets/sync_banner.dart';
+import '../widgets/theme_toggle.dart';
 
 class ContactListScreen extends ConsumerWidget {
   const ContactListScreen({super.key});
@@ -19,7 +20,10 @@ class ContactListScreen extends ConsumerWidget {
     );
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
-      appBar: AppBar(title: const ContactSearchField()),
+      appBar: AppBar(
+        title: const ContactSearchField(),
+        actions: const [ThemeToggle()],
+      ),
       body: SafeArea(
         child: Column(
           children: [

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
-final appTheme = ThemeData(
-  colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+ThemeData appTheme(Brightness brightness) => ThemeData(
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: Colors.indigo,
+    brightness: brightness,
+  ),
 );

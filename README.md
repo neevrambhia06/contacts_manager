@@ -173,15 +173,15 @@ contact back, as dummyjson still returns it.
 flutter test
 ```
 
-**238 tests**: 185 unit and 53 widget tests. No network, emulator or setup
-needed.
+**240 tests**: 185 unit and 55 widget tests. No network, emulator or setup
+needed. GitHub Actions runs them on every push, with `flutter analyze`.
 
 - **Unit:** queue merging, sync engine (backoff, every failure type, changes
   made while a request is running, triggers), repository, DAOs against a real
   in-memory SQLite, JSON parsing, error mapping, validators, debouncing and the
   list and search notifiers.
-- **Widget:** list, search, detail, form, routing, dialogs, double tap on Save,
-  and layouts on small screens with large text and an open keyboard.
+- **Widget:** list, search, detail, form, routing, theme, dialogs, double tap on
+  Save, and layouts on small screens with large text and an open keyboard.
 
 **Coverage of data + domain: 95.2%** (453 of 476 lines), without `*.g.dart`,
 `*.freezed.dart` and the drift table definitions:
@@ -197,7 +197,8 @@ file. What is left is mostly provider setup and opening the real database file.
 
 **Completed:** paged list with pull to refresh, search (server and offline),
 detail, create, edit and delete, offline queue with automatic and manual retry,
-sync badges and banner, loading, empty and error states.
+sync badges and banner, loading, empty and error states, light and dark theme
+(follows the device until you pick one, then remembers it).
 
 **Skipped:** sorting options, syncing while the app is closed, showing the user
 two versions of a contact to choose from, and editing photo, birth date and
